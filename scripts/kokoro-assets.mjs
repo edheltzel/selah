@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {setTimeout as delay} from 'node:timers/promises'
 import {build} from 'rolldown'
 
 const root='public/kokoro-v1/'
@@ -18,6 +19,24 @@ async function save(name,bytes) {
   await writeFile(root+name,bytes)
 }
 
+async function fetchAsset(path) {
+  for(const timeout of [240000,540000]) {
+    console.log('Fetching Kokoro '+path)
+    try {
+      const response=await fetch(source+path,{signal:AbortSignal.timeout(timeout)})
+      if (response.ok) return Buffer.from(await response.arrayBuffer())
+      await response.body?.cancel()
+      if (response.status!==408 && response.status!==429 && response.status<500) throw Error('HTTP '+response.status)
+      throw new TypeError('HTTP '+response.status)
+    } catch (error) {
+      const message='Kokoro download failed for '+path+' ('+error.message+')'
+      if (timeout===540000 || !(error instanceof TypeError || error.name==='TimeoutError')) throw Error(message)
+      console.warn(message+'. Retrying once.')
+      await delay(2000)
+    }
+  }
+}
+
 async function asset(path,expected,files) {
   let bytes
   try {
@@ -27,9 +46,7 @@ async function asset(path,expected,files) {
   }
   const download=!bytes || hash(bytes)!==expected
   if (download) {
-    const response=await fetch(source+path,{signal:AbortSignal.timeout(240000)})
-    if (!response.ok) throw Error('Kokoro download failed for '+path+' ('+response.status+')')
-    bytes=Buffer.from(await response.arrayBuffer())
+    bytes=await fetchAsset(path)
     if (hash(bytes)!==expected) throw Error('Kokoro checksum failed for '+path)
   }
   const size=Math.ceil(bytes.length/files.length)
