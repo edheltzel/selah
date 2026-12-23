@@ -287,7 +287,7 @@ button:disabled{opacity:.6;cursor:wait}
 .device{border-top:1px solid var(--line);padding-top:20px;margin-top:20px}
 #speech-options:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 12px}
 #speech-options label{min-width:0}
-#speech-options select{height:44px}
+#speech-options select,#kokoro-voice{height:44px;padding-block:0}
 .speak-tip{margin-top:16px;font-size:14px}
 .speak-tip summary{cursor:pointer;color:var(--green);font-weight:570;padding:8px 0}
 .speak-tip p{margin:4px 0 0}
@@ -308,6 +308,5 @@ button:disabled{opacity:.6;cursor:wait}
 .voice-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .voice-actions button{min-height:44px}
 #kokoro-options [hidden]{display:none}
-#kokoro-voice{height:44px}
 #kokoro-preview{margin-right:auto}
 #kokoro-options small{color:var(--green)}

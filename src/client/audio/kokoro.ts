@@ -16,10 +16,11 @@ async function saved(cache:Cache) {
   return (file:string)=>current.has(file)
 }
 
-export async function available():Promise<KokoroVoice[]> {
-  if(!await caches.has(cacheName)) return []
+export async function available():Promise<{installed:KokoroVoice[],partial:boolean}> {
+  if(!await caches.has(cacheName)) return {installed:[],partial:false}
   const has=await saved(await caches.open(cacheName))
-  return shared.every(has)?voices.filter(v=>has(v+'.bin')):[]
+  const installed=shared.every(has)?voices.filter(v=>has(v+'.bin')):[]
+  return {installed,partial:!installed.length}
 }
 
 async function digest(data:ArrayBuffer) {
@@ -71,10 +72,14 @@ export async function install(voice:KokoroVoice,progress:(fraction:number)=>void
   else await download()
 }
 
-export async function remove(voice:KokoroVoice):Promise<void> {
-  if (!voices.includes(voice)) throw Error('Invalid voice')
+export async function remove(voice:KokoroVoice|null):Promise<void> {
+  if (voice!==null && !voices.includes(voice)) throw Error('Invalid voice')
   shutdown()
   const clear=async()=>{
+    if (voice===null) {
+      if ((await available()).partial) await caches.delete(cacheName)
+      return
+    }
     const cache=await caches.open(cacheName)
     await cache.delete(root+voice+'.bin')
     const has=await saved(cache)

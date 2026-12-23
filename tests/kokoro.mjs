@@ -37,6 +37,11 @@ for(const [engine,phone] of [[webkit,'iPhone 13'],[chromium,'Pixel 7']]){
     await p.click('#listen')
     await p.click('#kokoro-options summary')
     await p.waitForSelector('#kokoro-download:enabled')
+    for (const voice of ['am_michael','af_heart']) {
+      await p.selectOption('#kokoro-voice',voice)
+      const box=await p.locator('#kokoro-voice').evaluate(el=>[el.offsetHeight,getComputedStyle(el).paddingBlock])
+      assert.deepEqual(box,[44,'0px'])
+    }
     await p.click('#kokoro-preview')
     await p.waitForFunction(()=>window.previewPlayed)
     await p.click('#kokoro-preview')
@@ -79,6 +84,21 @@ for(const [engine,phone] of [[webkit,'iPhone 13'],[chromium,'Pixel 7']]){
     await p.selectOption('#kokoro-voice','bf_emma')
     await p.click('#kokoro-remove')
     await p.waitForFunction(()=>!document.querySelector('option[value^="kokoro:"]'))
+    await p.waitForFunction(async()=>!await caches.has('selah-kokoro-v1'))
+    await p.evaluate(async()=>{
+      const partial=await caches.open('selah-kokoro-v1')
+      await partial.put('/kokoro-v1/model-0.bin',new Response('incomplete'))
+      await caches.open('other-data')
+    })
+    await c.setOffline(false)
+    await p.reload()
+    await p.click('#listen')
+    await p.click('#kokoro-options summary')
+    await p.waitForSelector('#kokoro-download:enabled')
+    assert.equal(await p.locator('#kokoro-remove').isVisible(),true)
+    await p.click('#kokoro-remove')
+    await p.waitForFunction(async()=>!await caches.has('selah-kokoro-v1'))
+    assert.equal(await p.evaluate(()=>caches.has('other-data')),true)
     assert.deepEqual(errors,[])
   } finally {
     await c.close()

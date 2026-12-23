@@ -71,6 +71,7 @@ export function chooseVoice(ready:()=>boolean) {
     choice.value=catalog.find(v=>id(v)===saved) ?? 'af_heart'
     let sample:HTMLAudioElement|undefined
     let transfer:AbortController|undefined
+    let partial=false
     function stopSample() {
       sample?.pause()
       sample=undefined
@@ -102,13 +103,15 @@ export function chooseVoice(ready:()=>boolean) {
       const has=installed.includes(v)
       choice.disabled=pending
       preview.disabled=pending
-      discard.hidden=!has
+      discard.hidden=!has && !partial
+      discard.textContent=partial?'Clear partial download':'Remove'
       discard.disabled=pending
       download.hidden=has && saved===id(v)
       download.textContent=transfer?'Cancel':has?'Use voice':'Download'
       download.disabled=pending && !transfer
       progress.hidden=!transfer
       info.textContent=has?(saved===id(v)?'Ready for offline narration.':'Downloaded on this device.'):
+        partial?'A voice download is incomplete. Resume it or clear the files.':
         installed.length?'About 0.5 MB. The speech model is already here.':'About 109 MB for the first voice, then 0.5 MB each. Use Wi-Fi for the first download.'
     }
     if (!window.isSecureContext || !('caches' in window) || !window.AudioContext || !window.WebAssembly || !window.Worker) {
@@ -119,7 +122,8 @@ export function chooseVoice(ready:()=>boolean) {
     refresh()
     available().then(list=>{
       if (signal.aborted) return
-      installed=list
+      installed=list.installed
+      partial=list.partial
       pending=false
       refresh()
       onSelection=update
@@ -157,9 +161,11 @@ export function chooseVoice(ready:()=>boolean) {
             progress.value=fraction
             info.textContent='Downloading '+names[voice]+' · '+percent+'%'
           },transfer.signal)
-        } else await remove(voice)
+        } else await remove(partial?null:voice)
         if (signal.aborted) return
-        installed=await available()
+        const list=await available()
+        installed=list.installed
+        partial=list.partial
         if (signal.aborted) return
         if (uninstall) {
           if (saved===id(voice)) save('')
