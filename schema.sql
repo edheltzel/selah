@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS users (
+  name TEXT PRIMARY KEY COLLATE NOCASE,
+  salt TEXT NOT NULL,
+  verifier TEXT NOT NULL,
+  study TEXT NOT NULL,
+  revision INTEGER DEFAULT 0 NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token TEXT PRIMARY KEY,
+  name TEXT NOT NULL REFERENCES users(name) ON DELETE CASCADE,
+  expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
