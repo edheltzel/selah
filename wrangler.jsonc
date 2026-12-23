@@ -1,0 +1,41 @@
+{
+  "name": "selah-reader-dev",
+  "main": "worker.ts",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./cloud-dist",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "selah-reader",
+      "database_id": "67ed2d17-73c1-4068-9cdd-238e29e8df4f"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "SCRIPTURE_LIMIT",
+      "namespace_id": "734202",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    },
+    {
+      "name": "AUTH_LIMIT",
+      "namespace_id": "734201",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    }
+  ]
+}
