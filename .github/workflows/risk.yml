@@ -1,0 +1,39 @@
+name: Check Pullfrog risk
+on:
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+permissions:
+  pull-requests: read
+  issues: write
+  statuses: write
+jobs:
+  classify:
+    if: github.event.review.user.id == 226033991 && github.event.review.user.login == 'pullfrog[bot]'
+    concurrency: selah-risk-${{ github.event.pull_request.number }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const { pull_request: event } = context.payload
+            const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: event.number })
+            if (pr.state !== 'open' || !['master', 'main'].includes(pr.base.ref)) return
+            const reviews = await github.paginate(github.rest.pulls.listReviews, { ...context.repo, pull_number: pr.number, per_page: 100 })
+            const review = reviews.findLast(r => r.user?.id === 226033991 && r.commit_id === pr.head.sha && r.state !== 'PENDING')
+            if (!review) return
+            const body = (review.body || '').replace(/[*_`]/g, '')
+            const scores = [...body.matchAll(/^\s*Risk(?: score)?:\s*(\d+)\/10\s+\(?(Low|Medium|High|Critical)\)?\s*\.?\s*$/gim)]
+            const eligible = scores.length === 1 && /^(1|2) Low$|^[3-5] Medium$/i.test(scores[0][1] + ' ' + scores[0][2])
+            const hold = pr.labels.some(label => label.name.toLowerCase() === 'needs:human')
+            const approved = review.state === 'APPROVED'
+            const manual = !['edheltzel', 'Atlas-Key'].includes(pr.user.login) || /Needs:Human/i.test(body)
+              || !eligible && (approved || scores.length > 0)
+            const allowed = !manual && !pr.draft && eligible && approved && !hold
+            await github.rest.repos.createCommitStatus({
+              ...context.repo, sha: review.commit_id, context: 'Selah risk',
+              state: allowed ? 'success' : 'failure', target_url: review.html_url,
+              description: allowed ? 'Approved low or medium risk' : 'Automatic merge blocked. Check the latest Pullfrog review.'
+            })
+            if (manual && !hold) {
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: pr.number, labels: ['Needs:Human'] })
+            }

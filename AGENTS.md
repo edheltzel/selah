@@ -12,3 +12,5 @@
 - Run `npm run portable` after changes. With the dev server running, use `npm test` and `npm test -- --portable`. Keep private browsing data out of screenshots.
 - Run `npm run test:accounts` against the built site. Run `npm run test:cloud` for the Worker and disposable local D1. Use only disposable databases for automated signups. Deploy only the cloud build to the dev Worker when requested.
 - Keep browser code in `src/client`, server code in `src/server` and common schemas in `src/shared`. Put build tools in `scripts`, checks in `tests` and design notes in `docs`.
+
+- Keep [review checks](.github/workflows/FOLDER.md) separate from deployments. Never pass API.Bible or production credentials to CI.
