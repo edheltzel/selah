@@ -1,8 +1,8 @@
 import {readFileSync} from 'node:fs'
 import {defineConfig} from 'vite'
-import {localScripture} from './scripture-local.ts'
-import {accounts} from './accounts.ts'
-import {AccountStore} from './account-store.ts'
+import {localScripture} from './src/server/scripture-local.ts'
+import {accounts} from './src/server/accounts.ts'
+import {AccountStore} from './src/server/account-store.ts'
 
 export default defineConfig({
   define:{__KOKORO_FILES__:readFileSync('public/kokoro-v1/manifest.json','utf8')},

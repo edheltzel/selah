@@ -1,6 +1,6 @@
 {
   "name": "selah-reader-dev",
-  "main": "worker.ts",
+  "main": "src/server/worker.ts",
   "compatibility_date": "2026-06-01",
   "compatibility_flags": [
     "nodejs_compat"
