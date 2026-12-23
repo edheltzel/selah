@@ -34,7 +34,7 @@ async function check(engine,width) {
     }
     if (width===1440 || mobile) await page.addInitScript(()=>{
       const synth=new EventTarget()
-      synth.getVoices=()=>[
+      synth.getVoices=()=>synth.empty?[]:[
         {localService:false,lang:'en-US',name:'Remote'},
         {localService:true,lang:'en-US',name:'Samantha',voiceURI:'local:en'},
         {localService:true,lang:'es-ES',name:'María'}
@@ -154,16 +154,16 @@ async function check(engine,width) {
     assert.match(await page.innerText('#v16'),live?/how God loved/:/God so loved/)
     await click('#listen')
     await page.evaluate(()=>{
-      const synth=speechSynthesis
-      const get=synth.getVoices
-      synth.getVoices=()=>[]
-      synth.dispatchEvent(new Event('voiceschanged'))
-      synth.getVoices=get
+      speechSynthesis.empty=true
+      speechSynthesis.dispatchEvent(new Event('voiceschanged'))
     })
     assert.equal(await page.isVisible('#play'),false)
     assert.equal(await recordings.last().isVisible(),true)
     assert.match(await page.innerText('#voice-status'),/No English voice/)
-    await page.evaluate(()=>speechSynthesis.dispatchEvent(new Event('voiceschanged')))
+    await page.evaluate(()=>{
+      speechSynthesis.empty=false
+      speechSynthesis.dispatchEvent(new Event('voiceschanged'))
+    })
     await click('#play')
     await page.waitForSelector('#v16.speaking')
     await action('finish')
