@@ -1,10 +1,13 @@
+import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {setTimeout as delay} from 'node:timers/promises'
 import {build} from 'rolldown'
 
 const root='public/kokoro-v1/'
-const source='https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/'
+const repo='onnx-community/Kokoro-82M-v1.0-ONNX'
+const revision='1939ad2a8e416c0acfeecc08a694d14ef25f2231'
+const source='https://huggingface.co/'+repo+'/resolve/'+revision+'/'
 const voices={
   af_heart:'d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b',
   am_michael:'1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1',
@@ -20,6 +23,10 @@ async function save(name,bytes) {
 }
 
 async function fetchAsset(path) {
+  if (process.env.SELAH_USE_HF_CLI==='1') {
+    const file=execFileSync('hf',['download',repo,path,'--revision',revision,'--quiet'],{encoding:'utf8',timeout:540000})
+    return readFile(file.trim())
+  }
   for(const timeout of [240000,540000]) {
     console.log('Fetching Kokoro '+path)
     try {

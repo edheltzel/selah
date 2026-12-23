@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 20
     env:
       WRANGLER_SEND_METRICS: "false"
+      SELAH_USE_HF_CLI: "1"
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
       SHOTS: /tmp/selah-check
       SELAH_URL: http://127.0.0.1:4173/
     steps:
@@ -23,6 +25,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
+      - name: Install the Hugging Face client for chunked model downloads
+        run: |
+          python3 -m venv "$RUNNER_TEMP/hf"
+          "$RUNNER_TEMP/hf/bin/python" -m pip install huggingface_hub==2.8.0
+          echo "$RUNNER_TEMP/hf/bin" >> "$GITHUB_PATH"
       - run: npm run portable
       - name: Test the reader and offline voices
         run: |
