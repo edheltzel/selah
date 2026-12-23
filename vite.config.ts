@@ -1,9 +1,11 @@
+import {readFileSync} from 'node:fs'
 import {defineConfig} from 'vite'
 import {localScripture} from './scripture-local.ts'
 import {accounts} from './accounts.ts'
 import {AccountStore} from './account-store.ts'
 
 export default defineConfig({
+  define:{__KOKORO_FILES__:readFileSync('public/kokoro-v1/manifest.json','utf8')},
   server:{fs:{deny:['.env','.env.*','*.{crt,pem,key,p12,pfx,cer,der}','.npmrc','.yarnrc.yml','**/.git/**','.dev.vars*','**/.wrangler/**']}},
   plugins:[{
     name:'selah-accounts',

@@ -301,3 +301,13 @@ button:disabled{opacity:.6;cursor:wait}
   #listen svg{display:none}
   #speech-options:not([hidden]){grid-template-columns:minmax(0,1fr);gap:12px}
 }
+#kokoro-options{border-radius:14px;background:var(--soft);padding:4px 14px}
+#kokoro-options[open]{padding-bottom:14px}
+#kokoro-options label{margin:4px 0 12px}
+#kokoro-options progress{width:100%;accent-color:var(--green)}
+.voice-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.voice-actions button{min-height:44px}
+#kokoro-options [hidden]{display:none}
+#kokoro-voice{height:44px}
+#kokoro-preview{margin-right:auto}
+#kokoro-options small{color:var(--green)}
