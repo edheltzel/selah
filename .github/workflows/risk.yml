@@ -1,5 +1,7 @@
 name: Check Pullfrog risk
 on:
+  pull_request:
+    types: [labeled, unlabeled]
   pull_request_review:
     types: [submitted, edited, dismissed]
 permissions:
@@ -8,7 +10,9 @@ permissions:
   statuses: write
 jobs:
   classify:
-    if: github.event.review.user.id == 226033991 && github.event.review.user.login == 'pullfrog[bot]'
+    if: >-
+      github.event.label.name == 'Needs:Human' ||
+      (github.event.review.user.id == 226033991 && github.event.review.user.login == 'pullfrog[bot]')
     concurrency: selah-risk-${{ github.event.pull_request.number }}
     runs-on: ubuntu-latest
     steps:
@@ -25,15 +29,18 @@ jobs:
             const scores = [...body.matchAll(/^\s*Risk(?: score)?:\s*(\d+)\/10\s+\(?(Low|Medium|High|Critical)\)?\s*\.?\s*$/gim)]
             const eligible = scores.length === 1 && /^(1|2) Low$|^[3-5] Medium$/i.test(scores[0][1] + ' ' + scores[0][2])
             const hold = pr.labels.some(label => label.name.toLowerCase() === 'needs:human')
+            const events = await github.paginate(github.rest.issues.listEvents, { ...context.repo, issue_number: pr.number, per_page: 100 })
+            const released = events.findLast(e => e.event === 'unlabeled' && e.label?.name.toLowerCase() === 'needs:human')
+            const stale = released && released.created_at >= review.submitted_at
             const approved = review.state === 'APPROVED'
             const manual = !['edheltzel', 'Atlas-Key'].includes(pr.user.login) || /Needs:Human/i.test(body)
               || !eligible && (approved || scores.length > 0)
-            const allowed = !manual && !pr.draft && eligible && approved && !hold
+            const allowed = !manual && !pr.draft && eligible && approved && !hold && !stale
             await github.rest.repos.createCommitStatus({
               ...context.repo, sha: review.commit_id, context: 'Selah risk',
               state: allowed ? 'success' : 'failure', target_url: review.html_url,
               description: allowed ? 'Approved low or medium risk' : 'Automatic merge blocked. Check the latest Pullfrog review.'
             })
-            if (manual && !hold) {
+            if (manual && !hold && !stale) {
               await github.rest.issues.addLabels({ ...context.repo, issue_number: pr.number, labels: ['Needs:Human'] })
             }
