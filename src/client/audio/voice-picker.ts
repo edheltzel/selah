@@ -86,7 +86,11 @@ export function chooseVoice(ready:()=>boolean) {
       else stopSample()
     }
     choice.addEventListener('change',stopSample)
+    document.addEventListener('visibilitychange',()=>{
+      if (document.hidden) stopSample()
+    },{signal})
     preview.onclick=()=>{
+      if (document.hidden) return
       if (sample) return stopSample()
       const audio=new Audio('/voice-samples/'+names[selected()]+'.mp3')
       sample=audio

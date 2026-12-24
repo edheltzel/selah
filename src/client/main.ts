@@ -173,7 +173,10 @@ function rollover() {
   if (page==='today'||page==='diary') render()
 }
 
-document.addEventListener('visibilitychange',rollover)
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) stopListening()
+  rollover()
+})
 setInterval(rollover,30000)
 
 function guestStudy(): Study {

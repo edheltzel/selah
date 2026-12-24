@@ -22,7 +22,7 @@ export function listen(base:string,start:number,current:Reading,display:(edition
     <div class="device">
       <h3>Follow along in Selah</h3>
       ${!legacy && !current.ttsAllowed?`<p>Device speech isn’t available for ${version}. Choose ${version} audio above to hear the recording.</p>`:`
-      <p>Keep this screen open to hear ${version} from verse ${start}.</p>
+      <p>Play ${version} from verse ${start}. Leaving this screen stops playback.</p>
       <div id="speech-options">
         <label>Reading voice<select id="voice"></select></label>
         <label>Speed<select id="speed"><option value="0.8">0.8×</option><option value="1" selected>1×</option><option value="1.2">1.2×</option></select></label>
@@ -50,6 +50,7 @@ export function listen(base:string,start:number,current:Reading,display:(edition
     })
   }
   $('#play').onclick=()=>{
+    if (document.hidden) return
     const voice=picker.selected()
     if (!voice || !playback) return
     const rate=Number($<HTMLSelectElement>('#speed').value)

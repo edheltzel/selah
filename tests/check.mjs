@@ -1,6 +1,7 @@
 import {chromium, webkit} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+import {setHidden} from './visibility.mjs'
 
 const url = process.argv.includes('--portable') ? new URL('../dist/Selah.html', import.meta.url).href : process.env.SELAH_URL || 'http://127.0.0.1:5173/'
 const output = process.env.SHOTS || '/private/tmp/selah-check'
@@ -121,6 +122,15 @@ async function check(engine,width) {
     await page.waitForSelector('#v16')
     assert.equal(await page.locator('.verse.focus').count(),3)
     assert.match(await page.innerText('#v16'),live?/how God loved/:/God so loved/)
+    await click('#listen')
+    await click('#play')
+    await page.waitForSelector('#v16.speaking')
+    await setHidden(page,true)
+    assert.ok(await page.evaluate(()=>!window.speech),'Device speech must stop when hidden')
+    await setHidden(page,false)
+    await page.evaluate(()=>cancelled.onend())
+    assert.ok(await page.evaluate(()=>!window.speech))
+    assert.equal(await page.locator('#stop').count(),0)
     await click('#listen')
     const recordings=page.locator('dialog .narration a')
     assert.deepEqual(await recordings.evaluateAll(links=>links.map(a=>[a.href,a.rel])),[

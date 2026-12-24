@@ -3,6 +3,7 @@ import {chromium,webkit,devices} from 'playwright'
 import {mkdirSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {setHidden} from './visibility.mjs'
 
 const output=process.env.SHOTS || join(tmpdir(),'selah-kokoro-shots')
 mkdirSync(output,{recursive:true})
@@ -19,15 +20,25 @@ for(const [engine,phone] of [[webkit,'iPhone 13'],[chromium,'Pixel 7']]){
     p.on('request',req=>{if(req.url().includes('/kokoro-v1/'))requests.push(req.url())})
     await p.addInitScript(()=>{
       localStorage.setItem('selah.translation','KJV')
+      Object.defineProperty(window,'speechSynthesis',{value:undefined})
       const start=AudioBufferSourceNode.prototype.start
       window.buffers=[]
+      const resume=AudioContext.prototype.resume
+      AudioContext.prototype.resume=function(){
+        window.context=this
+        return resume.call(this)
+      }
       const play=HTMLMediaElement.prototype.play
       HTMLMediaElement.prototype.play=function(){
+        this.muted=true
+        if (!this.muted) throw Error('Could not mute preview')
+        window.sample=this
         this.addEventListener('playing',()=>{window.previewPlayed=true},{once:true})
         return play.call(this)
       }
       AudioBufferSourceNode.prototype.start=function(...args){
         window.buffers.push([this.context.state,this.buffer.duration,this.buffer.getChannelData(0).some(x=>Math.abs(x)>0.01)])
+        for(let channel=0;channel<this.buffer.numberOfChannels;channel++) this.buffer.getChannelData(channel).fill(0)
         return start.apply(this,args)
       }
     })
@@ -44,7 +55,13 @@ for(const [engine,phone] of [[webkit,'iPhone 13'],[chromium,'Pixel 7']]){
     }
     await p.click('#kokoro-preview')
     await p.waitForFunction(()=>window.previewPlayed)
-    await p.click('#kokoro-preview')
+    assert.ok(await p.evaluate(()=>sample.muted && !sample.paused))
+    await setHidden(p,true)
+    assert.ok(await p.evaluate(()=>sample.paused),'Preview must stop when hidden')
+    await p.evaluate(()=>document.querySelector('#kokoro-preview').click())
+    assert.equal(await p.innerText('#kokoro-preview'),'Preview')
+    await setHidden(p,false)
+    assert.ok(await p.evaluate(()=>sample.paused),'Preview must stay stopped on return')
     assert.equal(requests.length,0)
     await p.screenshot({path:join(output,engine.name()+'-downloads.png')})
     await p.click('#kokoro-download')
@@ -76,6 +93,24 @@ for(const [engine,phone] of [[webkit,'iPhone 13'],[chromium,'Pixel 7']]){
     await p.click('#stop')
     assert.equal(await p.locator('.speaking').count(),0)
     assert.equal(requests.length,count+1)
+    for(const phase of ['preparing','playing']){
+      await p.click('#listen')
+      await p.waitForSelector('#play:enabled')
+      assert.equal(await p.inputValue('#voice'),'kokoro:af_heart')
+      await setHidden(p,true)
+      await p.evaluate(()=>document.querySelector('#play').click())
+      assert.equal(await p.locator('#stop').count(),0)
+      await setHidden(p,false)
+      await p.click('#play')
+      if(phase==='playing') await p.waitForSelector('#v35.speaking')
+      else assert.match(await p.innerText('#position'),/Preparing/)
+      await setHidden(p,true)
+      await setHidden(p,false)
+      assert.equal(await p.locator('#stop').count(),0,phase+' must stop when hidden')
+      assert.equal(await p.locator('.speaking').count(),0)
+      await p.waitForFunction(()=>context.state==='closed',null,{timeout:3000})
+      assert.equal(await p.evaluate(()=>buffers.length),phase==='playing'?3:2)
+    }
     await p.click('#listen')
     await p.click('#kokoro-options summary')
     await p.waitForSelector('#kokoro-remove:enabled')
