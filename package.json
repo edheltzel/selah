@@ -3,21 +3,25 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node scripts/kokoro-assets.mjs",
+    "prebuild": "node scripts/kokoro-assets.mjs",
+    "prebuild:cloud": "node scripts/kokoro-assets.mjs",
     "dev": "vite",
     "build": "npm run typecheck && vite build",
-    "preview": "node server.ts",
-    "test": "node design_system/scripture-api.mjs && node design_system/check.mjs",
-    "portable": "npm run build && node design_system/portable.mjs",
-    "start": "node server.ts",
-    "test:accounts": "node design_system/accounts.mjs",
+    "preview": "node src/server/server.ts",
+    "test": "node tests/scripture-api.mjs && node tests/check.mjs",
+    "portable": "npm run build && node scripts/portable.mjs",
+    "start": "node src/server/server.ts",
+    "test:accounts": "node tests/accounts.mjs",
     "typecheck": "tsc --noEmit",
-    "build:cloud": "npm run typecheck && vite build --mode cloud --outDir cloud-dist && cp licenses.txt _headers cloud-dist/",
-    "test:cloud": "npm run build:cloud && node design_system/accounts.mjs --cloud"
+    "build:cloud": "npm run typecheck && vite build --mode cloud --outDir cloud-dist && cp licenses.txt cloudflare/_headers cloud-dist/",
+    "test:cloud": "npm run build:cloud && node tests/accounts.mjs --cloud"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
     "@types/node": "^24.19.5",
     "playwright": "^1.66.1",
+    "rolldown": "1.5.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "wrangler": "^4.176.2"
@@ -28,6 +32,8 @@
     "@hono/node-server": "^2.1.13",
     "hono": "^5.0.4",
     "lucide": "^1.94.0",
+    "onnxruntime-web": "1.31.1",
+    "phonemizer": "1.2.1",
     "zod": "^4.6.7"
   },
   "engines": {

@@ -1,0 +1,44 @@
+name: Verify Selah
+on:
+  pull_request:
+    branches: [master, main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: Selah verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      SELAH_USE_HF_CLI: "1"
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+      SHOTS: /tmp/selah-check
+      SELAH_URL: http://127.0.0.1:4173/
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Install the Hugging Face client for chunked model downloads
+        run: |
+          python3 -m venv "$RUNNER_TEMP/hf"
+          "$RUNNER_TEMP/hf/bin/python" -m pip install huggingface_hub==2.8.0
+          echo "$RUNNER_TEMP/hf/bin" >> "$GITHUB_PATH"
+      - run: npm run portable
+      - name: Test the reader and offline voices
+        run: |
+          SELAH_HOME="$(mktemp -d)" node src/server/server.ts &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 --silent --show-error "$SELAH_URL" >/dev/null
+          npm test
+          npm test -- --portable
+          node tests/kokoro.mjs
+      - run: npm run test:accounts
+      - run: npm run test:cloud

@@ -5,3 +5,4 @@ dist/
 cloud-dist/
 .dev.vars*
 .env*
+public/kokoro-v1/
