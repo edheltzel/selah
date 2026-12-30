@@ -138,6 +138,15 @@ export async function chapter(key:string): Promise<Reading> {
   return {verses:await request,version:'KJV',ttsAllowed:true}
 }
 
+export const chapterKey=(key:string)=>key.split('.',2).join('.')
+
+export function nextChapter(base:string): string | undefined {
+  const [id='',c]=base.split('.')
+  if (Number(c)<book(id)[1].length) return id+'.'+(Number(c)+1)
+  const next=ids[ids.indexOf(id)+1]
+  return next && next+'.1'
+}
+
 export function verseStart(verses:Reading['verses'],n:number) {
   const start=verses[n-1]
   return typeof start==='number'?start:n

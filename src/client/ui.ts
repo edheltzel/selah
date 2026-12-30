@@ -1,5 +1,5 @@
-import {createElement, Bookmark, X, type IconNode} from 'lucide'
-import {reference} from './scripture.ts'
+import {ArrowRight, createElement, Bookmark, X, type IconNode} from 'lucide'
+import {chapterKey,reference} from './scripture.ts'
 import type {Study} from '../shared/study.ts'
 
 export function $<E extends HTMLElement=HTMLElement>(selector:string): E {
@@ -30,6 +30,12 @@ export function popup(title:string, content:string) {
   modal.innerHTML = `<div class="line"><h2 id="dialog-title">${esc(title)}</h2>${button('close','Close',X)}</div>${content}`
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
+}
+
+export function continueReading(state:Study,style:string): string {
+  if (!state.last) return ''
+  const place=state.verse?chapterKey(state.last)+'.'+state.verse:state.last
+  return `<a href="#read/${state.last}/resume" class="${style}">Continue ${reference(place)} ${icon(ArrowRight,18)}</a>`
 }
 
 export function bookmark(state:Study,key:string): string {

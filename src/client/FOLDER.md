@@ -1,6 +1,6 @@
 # Browser
 
 - `main.ts` connects routes and actions and stops narration when the page is hidden. `ui.ts` provides shared controls and dialogs. `style.css` styles the reader and its 44 px voice controls.
-- `calendar.ts`, `plans.ts` and `notes.ts` render Today, Diary, plans and reflections. `reader.ts` displays chapters and opens [listening](audio/FOLDER.md).
+- `calendar.ts`, `plans.ts` and `notes.ts` render Today, Diary, plans and reflections. `reader.ts` displays chapters, tracks the saved place and read marks, and opens [listening](audio/FOLDER.md).
 - `scripture.ts` handles daily readings, editions, view reporting and the `kjv.json` fallback. `search.ts` searches the local text. `nlt.ts` handles the legacy Tyndale fallback.
 - `settings.ts` renders preferences, sign-in and the offline guide. `account.ts` manages browser sessions and queued saves. `guest.ts` reads guest libraries.

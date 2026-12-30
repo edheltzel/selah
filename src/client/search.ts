@@ -1,16 +1,19 @@
-import {ArrowLeft,ArrowRight,BookOpen,ChevronRight,Search} from 'lucide'
+import {ArrowLeft,BookOpen,Check,ChevronRight,Search} from 'lucide'
 import {book,ids,library,reference,valid} from './scripture.ts'
 import {editionPicker,offlineGuide} from './settings.ts'
 import type {Study} from '../shared/study.ts'
-import {$,esc,icon,main,popup} from './ui.ts'
+import {$,continueReading,esc,icon,main,popup} from './ui.ts'
 
 export function bible(state:Study,routeId:string) {
   const id=ids.includes(routeId)?routeId:undefined
   const bookList = (list:string[]) => list.map(k=>`<a href="#bible/${k}">${book(k)[0]}${icon(ChevronRight,16)}</a>`).join('')
   main.innerHTML = `<section class="narrow"><div class="line title"><h1>${id?book(id)[0]:'Bible'}</h1><button class="link" data-action="search">${icon(Search,18)} Search</button></div>
-    ${id?`<a class="link" href="#bible">${icon(ArrowLeft,17)} All books</a><h2>Chapters</h2><div class="chapters">${book(id)[1].map((_,i)=>`<a href="#read/${id}.${i+1}">${i+1}</a>`).join('')}</div>`:
+    ${id?`<a class="link" href="#bible">${icon(ArrowLeft,17)} All books</a><h2>Chapters</h2><div class="chapters">${book(id)[1].map((_,i)=>{
+      const key=id+'.'+(i+1)
+      return state.read?.[key]?`<a href="#read/${key}" class="read" aria-label="${i+1}, read">${i+1}${icon(Check,13)}</a>`:`<a href="#read/${key}">${i+1}</a>`
+    }).join('')}</div>`:
     `<div class="line editions">${editionPicker()}${offlineGuide}</div>
-    ${state.last?`<a href="#read/${state.last}" class="primary">Continue ${reference(state.last)} ${icon(ArrowRight,18)}</a>`:''}
+    ${continueReading(state,'primary')}
     <h2>Old Testament</h2><div class="books">${bookList(ids.slice(0,39))}</div>
     <h2>New Testament</h2><div class="books">${bookList(ids.slice(39))}</div>`}</section>`
 }

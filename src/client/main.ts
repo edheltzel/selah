@@ -6,7 +6,7 @@ import {accountForm,emptyStudy,header,offlineNlt,profile} from './settings.ts'
 import {calendar,compact,diary,home,type CalendarView} from './calendar.ts'
 import {editor,planPage,plans} from './plans.ts'
 import {editNote,notes,refreshNote,toggleMark} from './notes.ts'
-import {copyVerse,reader,share,verseMenu,type PlanReading} from './reader.ts'
+import {copyVerse,markRead,reader,readLabel,settlePlace,share,verseMenu,type PlanReading} from './reader.ts'
 import {stopListening} from './audio/listening.ts'
 import {bible,search} from './search.ts'
 import {$,esc,main,modal,popup,tell} from './ui.ts'
@@ -23,13 +23,22 @@ function save() {
     saveStudy(state)
     return true
   }
+  return saveGuest(state)
+}
+
+function saveGuest(study:Study) {
   try {
-    localStorage.setItem('selah.v1', JSON.stringify(state))
+    localStorage.setItem('selah.v1', JSON.stringify(study))
   } catch {
     tell('Browser storage is full or unavailable. Changes will be lost on reload.')
     return false
   }
   return true
+}
+
+function savePlace() {
+  if (account || !state.last || !state.verse) return save()
+  return saveGuest({...guestStudy(),last:state.last,verse:state.verse})
 }
 
 function go(path:string) {
@@ -38,7 +47,7 @@ function go(path:string) {
   else location.hash = path
 }
 
-function render() {
+function render(resume=false) {
   if (!state) return
   const [route,id='',pid,position]=location.hash.slice(1).split('/')
   page=route||'today'
@@ -63,7 +72,7 @@ function render() {
     }
     case 'diary': diary(state,view); break
     case 'notes': notes(state); break
-    case 'read': reader(state,id,activeDay,save,current=>reading=Promise.resolve(current)); break
+    case 'read': reader(state,id,activeDay,resume || pid==='resume',save,savePlace,current=>reading=Promise.resolve(current)); break
     default: reading=home(state,view)
   }
 }
@@ -77,7 +86,7 @@ document.addEventListener('change',event=>{
   try { selectVersion(event.target.value) }
   catch { tell('Translation will only change for this session.') }
   modal.close()
-  render()
+  render(true)
 })
 
 document.addEventListener('click',async event=>{
@@ -126,9 +135,14 @@ document.addEventListener('click',async event=>{
       const item=activeDay.plan.days[activeDay.index]
       if (!item) return
       item.done=!item.done
+      if (item.key.split('.').length===2) markRead(state,item.key,item.done)
       if (save()) go('plan/'+activeDay.plan.id)
       break
     }
+    case 'read':
+      markRead(state,key,!state.read?.[key])
+      if (save()) el.innerHTML=readLabel(state,key)
+      break
     case 'search': search(); break
     case 'verse': if (reading) verseMenu(state,key,await reading); break
     case 'tab': notes(state,key); break
@@ -156,9 +170,13 @@ document.addEventListener('click',async event=>{
   }
 })
 
-window.addEventListener('pagehide',stopListening)
+window.addEventListener('pagehide',()=>{
+  stopListening()
+  settlePlace(true)
+})
 window.addEventListener('hashchange',()=>{
   modal.close()
+  settlePlace(false)
   window.scrollTo(0,0)
   render()
 })
@@ -174,7 +192,10 @@ function rollover() {
 }
 
 document.addEventListener('visibilitychange',()=>{
-  if (document.hidden) stopListening()
+  if (document.hidden) {
+    stopListening()
+    settlePlace(true)
+  }
   rollover()
 })
 setInterval(rollover,30000)
