@@ -109,6 +109,7 @@ export function reader(state:Study,key:string,reading:PlanReading | undefined,re
       save()
     }
     const restore=()=>[...target.querySelectorAll('.verse')].findLast(node=>Number(node.id.slice(1))<=Number(place))?.scrollIntoView()
+    history.scrollRestoration=place?'manual':'auto'
     if (place) restore()
     else if (from && +from>2) document.querySelector('.verse.focus')?.scrollIntoView({block:'center'})
     trackPlace(state,base,target,savePlace)

@@ -47,7 +47,7 @@ function go(path:string) {
   else location.hash = path
 }
 
-function render() {
+function render(resume=false) {
   if (!state) return
   const [route,id='',pid,position]=location.hash.slice(1).split('/')
   page=route||'today'
@@ -72,7 +72,7 @@ function render() {
     }
     case 'diary': diary(state,view); break
     case 'notes': notes(state); break
-    case 'read': reader(state,id,activeDay,pid==='resume',save,savePlace,current=>reading=Promise.resolve(current)); break
+    case 'read': reader(state,id,activeDay,resume || pid==='resume',save,savePlace,current=>reading=Promise.resolve(current)); break
     default: reading=home(state,view)
   }
 }
@@ -86,7 +86,7 @@ document.addEventListener('change',event=>{
   try { selectVersion(event.target.value) }
   catch { tell('Translation will only change for this session.') }
   modal.close()
-  render()
+  render(true)
 })
 
 document.addEventListener('click',async event=>{

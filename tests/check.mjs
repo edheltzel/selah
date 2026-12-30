@@ -98,6 +98,11 @@ async function checkPlace(page,click,view) {
   assert.equal((await stored()).verse,undefined)
   await scrollTo(20)
   await saved(20)
+  await page.selectOption('#translation-picker','KJV')
+  await at(20)
+  await page.selectOption('#translation-picker','NLT')
+  await at(20)
+  assert.equal((await stored()).verse,20)
   await open('JHN.3','JHN.3.36')
   await at(20)
   await page.evaluate(()=>{
