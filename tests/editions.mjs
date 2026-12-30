@@ -20,6 +20,7 @@ for(const [engine,phone] of [[chromium,'Pixel 7'],[webkit,'iPhone 13']]) {
     await page.route('**/api/scripture/**',r=>{
       const [version,ref]=new URL(r.request().url()).pathname.split('/').slice(-2)
       assert.equal(r.request().headers()['x-selah-scripture'],'1')
+      if(ref==='MAT.17') return r.fulfill({json:{ref,version,verses:Array.from({length:27},(_,i)=>i===20?null:'Long line '.repeat(30)),bibleId:'fixture',copyright:'Publisher',fumsToken:'token-'+version,ttsAllowed:false}})
       if(ref!=='PSA.23')return r.fulfill({status:429})
       const verses=Array.from({length:6},(_,i)=>i===1?(version==='CEV'?1:null):version+' sample '+(i+1))
       return r.fulfill({json:{ref,version,verses,bibleId:'fixture',copyright:'Publisher <notice>',fumsToken:'token-'+version,ttsAllowed:version==='NLT'||version==='CEV'||approved}})
@@ -105,6 +106,13 @@ for(const [engine,phone] of [[chromium,'Pixel 7'],[webkit,'iPhone 13']]) {
     assert.match(await page.innerText('#edition'),/NIV.*unavailable/i)
     assert.match(await page.innerText('.reader .eyebrow'),/KING JAMES/)
     assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/ sample |token-/)
+    await page.evaluate(()=>{
+      const study=JSON.parse(localStorage.getItem('selah.v1'))
+      localStorage.setItem('selah.v1',JSON.stringify({...study,last:'MAT.17',verse:21}))
+      history.replaceState(null,'','#read/MAT.17/resume')
+      location.reload()
+    })
+    await page.waitForFunction(()=>Math.abs(document.querySelector('#v20')?.getBoundingClientRect().top-80)<2)
     assert.deepEqual(errors,[])
     console.log(phone,'edition and speech checks passed with simulated voices and provider')
   } finally { await browser.close() }

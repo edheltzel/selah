@@ -1,5 +1,5 @@
 import {ArrowLeft,BookOpen,Bookmark,Check,ChevronLeft,ChevronRight,Copy,Headphones,Highlighter,PenLine,Share,Type} from 'lucide'
-import {book,chapter,dayKey,ids,nextChapter,passage,preferred,reference,reportView,translations,verseStart,type Reading} from './scripture.ts'
+import {book,chapter,chapterKey,dayKey,ids,nextChapter,passage,preferred,reference,reportView,translations,verseStart,type Reading} from './scripture.ts'
 import {listen} from './audio/listening.ts'
 import type {Plan,Study} from '../shared/study.ts'
 import {credit,editionPicker,editionLink,editionUrl} from './settings.ts'
@@ -31,7 +31,7 @@ function trackPlace(state:Study,base:string,target:HTMLElement,save:()=>boolean)
   let settled=window.scrollY
   const title=$('.reader .title')
   const commit=()=>{
-    if (!target.isConnected || state.last?.split('.',2).join('.')!==base) return
+    if (!target.isConnected || !state.last || chapterKey(state.last)!==base) return
     if ($('header').getBoundingClientRect().bottom>0) return
     const verses=[...target.querySelectorAll('.verse')]
     if (!verses[0]) return
@@ -101,19 +101,21 @@ export function reader(state:Study,key:string,reading:PlanReading | undefined,re
     const entries=state.diary[dayKey()]??=[]
     const first=!entries.some(x=>x.key===key)
     if (first) entries.push({key,art:item?.cover??reading?.plan.art??ids.indexOf(id)%9})
-    const place=state.last===key && (resume || !from)?state.verse:undefined
+    const same=from?resume && state.last===key:state.last && chapterKey(state.last)===base
+    const place=same?state.verse:undefined
     if (first || state.last!==key || state.verse!==place) {
       state.last=key
       if (!place) delete state.verse
       save()
     }
-    if (place) {
-      target.getBoundingClientRect()
-      await document.fonts.ready
-      if (!target.isConnected) return
-      target.querySelector('#v'+verseStart(current.verses,place))?.scrollIntoView()
-    } else if (from && +from>2) document.querySelector('.verse.focus')?.scrollIntoView({block:'center'})
+    const restore=()=>[...target.querySelectorAll('.verse')].findLast(node=>Number(node.id.slice(1))<=Number(place))?.scrollIntoView()
+    if (place) restore()
+    else if (from && +from>2) document.querySelector('.verse.focus')?.scrollIntoView({block:'center'})
     trackPlace(state,base,target,savePlace)
+    if (!place) return
+    const restored=window.scrollY
+    await document.fonts.ready
+    if (target.isConnected && window.scrollY===restored) restore()
   }).catch(()=>target.innerHTML='<button class="link" data-action="reload">Chapter unavailable. Try again</button>')
 }
 

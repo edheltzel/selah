@@ -1,5 +1,5 @@
 import {ArrowRight, createElement, Bookmark, X, type IconNode} from 'lucide'
-import {reference} from './scripture.ts'
+import {chapterKey,reference} from './scripture.ts'
 import type {Study} from '../shared/study.ts'
 
 export function $<E extends HTMLElement=HTMLElement>(selector:string): E {
@@ -34,7 +34,7 @@ export function popup(title:string, content:string) {
 
 export function continueReading(state:Study,style:string): string {
   if (!state.last) return ''
-  const place=state.verse?state.last.split('.',2).join('.')+'.'+state.verse:state.last
+  const place=state.verse?chapterKey(state.last)+'.'+state.verse:state.last
   return `<a href="#read/${state.last}/resume" class="${style}">Continue ${reference(place)} ${icon(ArrowRight,18)}</a>`
 }
 
