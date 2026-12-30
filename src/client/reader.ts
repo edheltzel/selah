@@ -103,11 +103,12 @@ export function reader(state:Study,key:string,reading:PlanReading | undefined,re
     if (first) entries.push({key,art:item?.cover??reading?.plan.art??ids.indexOf(id)%9})
     const same=from?resume && state.last===key:state.last && chapterKey(state.last)===base
     const place=same?state.verse:undefined
-    if (first || state.last!==key || state.verse!==place) {
+    const finished=state.read?.[base] && state.last && chapterKey(state.last)===next
+    if (!finished && (state.last!==key || state.verse!==place)) {
       state.last=key
       if (!place) delete state.verse
       save()
-    }
+    } else if (first) save()
     const restore=()=>[...target.querySelectorAll('.verse')].findLast(node=>Number(node.id.slice(1))<=Number(place))?.scrollIntoView()
     history.scrollRestoration=place?'manual':'auto'
     if (place) restore()
