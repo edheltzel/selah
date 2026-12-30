@@ -3,7 +3,7 @@ import {chapter,daily,dayKey,passage,preferred,reference,reportView,type Reading
 import {newPlan,readingRow} from './plans.ts'
 import {credit,editionLink} from './settings.ts'
 import type {Study} from '../shared/study.ts'
-import {$,art,bookmark,button,esc,icon,main} from './ui.ts'
+import {$,art,bookmark,button,continueReading,esc,icon,main} from './ui.ts'
 
 export const compact=matchMedia('(max-width:760px)')
 export type CalendarView={today:string, selectedDay:string, month:Date}
@@ -50,6 +50,7 @@ export function home(state:Study,view:CalendarView): Promise<Reading> {
       <div class="citation">${reference(key)} <span>·</span> <span id="translation">Loading…</span></div>
       <div class="actions"><a class="primary" href="#read/${key}">Read chapter ${icon(ArrowRight,18)}</a>${bookmark(state,key)}${button('share '+key,'Share verse',Share, 'icon',19)}</div>
     </article>
+    ${continueReading(state,'link resume')}
     <div class="columns">
       <div class="feed">
         <div class="line">${heading('My plans','plans')}${newPlan}</div>

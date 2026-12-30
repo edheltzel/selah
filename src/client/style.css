@@ -72,6 +72,7 @@ blockquote.long{font-size:32px;min-height:0}
 .offline strong{color:var(--ink)}
 @media(max-width:600px){.offline figure{display:none}}
 .actions{gap:10px;margin-top:24px}
+.resume{margin-top:12px;min-height:44px}
 .actions .icon{background:#ffffff65;width:44px;height:44px}
 .columns{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(336px,1fr);margin-top:36px;gap:48px}
 .feed{min-width:0}
@@ -112,7 +113,9 @@ progress{display:block;accent-color:var(--green);height:6px;margin-top:8px}
 .books,.chapters{display:grid;gap:0 24px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .books a,#results a,.menu button{padding:14px 0;border-bottom:1px solid var(--line);gap:12px}
 .chapters{grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:12px}
-.chapters a{width:100%}
+.chapters a{width:100%;position:relative}
+.chapters .read{background:var(--green);color:white}
+.chapters .read svg{position:absolute;top:4px;right:4px}
 .reader .title{position:sticky;top:0;background:var(--paper);z-index:2;padding:10px 0;margin-top:12px;border-bottom:1px solid var(--line)}
 #verses{font-family:var(--serif);line-height:1.68}
 .verse{display:block;width:100%;text-align:left;margin:4px 0;padding:6px 10px;border-radius:8px;scroll-margin-top:80px}

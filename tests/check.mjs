@@ -6,10 +6,117 @@ import {setHidden} from './visibility.mjs'
 const url = process.argv.includes('--portable') ? new URL('../dist/Selah.html', import.meta.url).href : process.env.SELAH_URL || 'http://127.0.0.1:5173/'
 const output = process.env.SHOTS || '/private/tmp/selah-check'
 await mkdir(output,{recursive:true})
+async function checkPlace(page,click,view) {
+  const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('selah.v1')))
+  const open=async (key,verse)=>{
+    await page.evaluate(key=>{location.hash='read/'+key},key)
+    await page.waitForSelector('[data-action="verse '+verse+'"]')
+  }
+  const scrollTo=n=>page.evaluate(n=>new Promise(done=>{
+    const before=scrollY
+    document.addEventListener('scroll',()=>done(),{once:true})
+    document.querySelector('#v'+n).scrollIntoView()
+    if (scrollY===before) done()
+  }),n)
+  const saved=n=>page.waitForFunction(n=>JSON.parse(localStorage.getItem('selah.v1')).verse===n,n)
+  const at=async n=>{
+    await page.waitForFunction(n=>Math.abs(document.querySelector('#v'+n)?.getBoundingClientRect().top-80)<2,n)
+  }
+  const resumed=async n=>{
+    await click('nav a[href="#today"]')
+    await page.waitForSelector('.resume')
+    assert.equal((await page.innerText('.resume')).trim(),'Continue John 3:'+n)
+    await click('.resume')
+    await at(n)
+  }
+  await open('JHN.3','JHN.3.36')
+  assert.equal((await stored()).verse,undefined)
+  await scrollTo(20)
+  await saved(20)
+  await scrollTo(15)
+  await saved(15)
+  await page.evaluate(()=>scrollTo(0,0))
+  await page.waitForTimeout(1300)
+  assert.equal((await stored()).verse,15)
+  await scrollTo(30)
+  await resumed(15)
+  await resumed(15)
+  await page.reload()
+  await at(15)
+  await page.selectOption('#translation-picker','KJV')
+  await at(15)
+  await page.selectOption('#translation-picker','NLT')
+  await at(15)
+  await click('nav a[href="#bible"]')
+  await page.waitForSelector('.books')
+  await page.goBack()
+  await at(15)
+  await page.goBack()
+  await page.waitForSelector('.resume')
+  assert.equal((await stored()).verse,15)
+  await view('today')
+  await open('JHN.3','JHN.3.36')
+  await at(15)
+
+  const other=await page.context().newPage()
+  await other.goto(page.url().split('#')[0]+'#notes')
+  await other.waitForSelector('.tabs')
+  await other.evaluate(()=>{
+    const study=JSON.parse(localStorage.getItem('selah.v1'))
+    localStorage.setItem('selah.v1',JSON.stringify({...study,notes:{...study.notes,'GEN.1.1':'From another tab'}}))
+  })
+  await other.close()
+  await page.waitForTimeout(200)
+  await scrollTo(12)
+  await saved(12)
+  await scrollTo(18)
+  await setHidden(page,true)
+  assert.equal((await stored()).verse,18)
+  await setHidden(page,false)
+  assert.equal((await stored()).notes['GEN.1.1'],'From another tab')
+
+  await click('[data-action="read JHN.3"]')
+  await page.getByText('Mark unread').waitFor()
+  let study=await stored()
+  assert.deepEqual([study.last,study.verse,study.read],['JHN.4',undefined,{'JHN.3':true}])
+  await scrollTo(5)
+  await page.evaluate(()=>{location.hash='bible/JHN'})
+  await page.waitForSelector('.chapters .read')
+  assert.deepEqual(await page.locator('.chapters .read').evaluateAll(nodes=>nodes.map(n=>n.ariaLabel)),['3, read'])
+  await view('chapters')
+  await click('nav a[href="#bible"]')
+  assert.equal((await page.innerText('main .primary')).trim(),'Continue John 4')
+  await open('JHN.3','JHN.3.36')
+  await click('[data-action="read JHN.3"]')
+  await page.getByText('Mark chapter read').waitFor()
+  assert.deepEqual((await stored()).read,{})
+  await view('chapter-end')
+
+  await scrollTo(20)
+  await open('JHN.3.16','JHN.3.36')
+  await page.waitForSelector('#v16.focus')
+  assert.equal((await stored()).verse,undefined)
+  await open('MRK.16','MRK.16.20')
+  await click('[data-action="read MRK.16"]')
+  assert.equal((await stored()).last,'LUK.1')
+  await open('REV.22','REV.22.21')
+  await click('[data-action="read REV.22"]')
+  assert.equal((await stored()).last,'REV.22')
+
+  await click('nav a[href="#plans"]')
+  await page.locator('main .row a').filter({hasText:'Genesis'}).click()
+  await click('.center .primary')
+  await page.waitForSelector('[data-action="finish"]')
+  await click('[data-action="finish"]')
+  await page.waitForSelector('.center .art')
+  assert.equal((await stored()).read['GEN.1'],true)
+}
+
 async function check(engine,width) {
   const browser=await engine.launch()
   try {
-    const page=await browser.newPage({viewport:{width,height:width<500?844:1000},hasTouch:width<500})
+    const context=await browser.newContext({viewport:{width,height:width<500?844:1000},hasTouch:width<500})
+    const page=await context.newPage()
     page.setDefaultTimeout(9000)
     const errors=[]
     const responses=[]
@@ -213,6 +320,7 @@ async function check(engine,width) {
     await page.reload()
     await page.waitForSelector('main .row')
     assert.equal(await page.locator('main').getByText('Reordered plan').count(),0)
+    await checkPlace(page,click,view)
     await click('nav a[href="#today"]')
     await page.waitForSelector('blockquote')
     for (const [day,verse] of [[20,'Psalm 23:1'],[21,'Matthew 5:9'],[25,'John 1:14']]) {

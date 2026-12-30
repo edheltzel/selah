@@ -14,6 +14,7 @@ export function valid(key: unknown): key is string {
 }
 
 const reference=z.string().refine(valid)
+const chapterReference=reference.refine(key=>key.split('.').length===2)
 const cover=z.int().min(0).max(8)
 const day=z.strictObject({
   key:reference, title:z.string().optional(), cover:cover.optional(), done:z.boolean().optional()
@@ -30,7 +31,9 @@ export const studySchema=z.strictObject({
   highlights:marks,
   diary:z.record(z.iso.date(),z.array(entry)),
   size:z.int().min(16).max(32),
-  last:reference.optional()
+  last:reference.optional(),
+  verse:z.int().positive().optional(),
+  read:z.record(chapterReference,z.literal(true)).optional()
 })
 
 export type Study = z.infer<typeof studySchema>
