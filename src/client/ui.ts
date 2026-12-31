@@ -27,7 +27,10 @@ export function hush() {
 export function tell(text:string, stay=false) {
   const box = $('#message')
   box.setAttribute('role', stay ? 'alert' : 'status')
-  ;(modal.open ? modal : document.body).append(box)
+  if (modal.open) {
+    const title=modal.querySelector('.line')
+    title? title.after(box) : modal.append(box)
+  } else document.body.append(box)
   box.textContent = text
   clearTimeout(messageTimer)
   if (stay) {
