@@ -4,6 +4,14 @@ import {mkdirSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {setHidden} from './visibility.mjs'
+import espeak from '../src/client/audio/espeak/espeak.js'
+
+const engine=await espeak()
+for(const [voice,expected] of [['en-us','həlˈoʊ wˈɜːld\nbᵻfˈɔːɹ\n'],['en','həlˈəʊ wˈɜːld\nbɪfˈɔː\n']]){
+  const pointer=engine.ccall('phonemes','number',['string','string'],['Hello world. Before',voice])
+  assert.equal(engine.UTF8ToString(pointer),expected)
+  engine._free(pointer)
+}
 
 const output=process.env.SHOTS || join(tmpdir(),'selah-kokoro-shots')
 mkdirSync(output,{recursive:true})
