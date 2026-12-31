@@ -30,9 +30,8 @@ function same(a:unknown,b:unknown) {
 }
 
 function both(a:string,b:string) {
-  if (a.includes(b)) return a
-  if (b.includes(a)) return b
-  return a+'\n\n'+b
+  if (a===b) return a
+  return a+'\n— Version saved in another tab —\n'+b
 }
 
 function mergeMaps<T>(base:Record<string,T>,local:Record<string,T>,remote:Record<string,T>,combine:(a:T,b:T)=>T) {
