@@ -429,6 +429,8 @@ async function checkTwoTabNotes(page) {
   await page.click('#editor .primary')
   await page.getByRole('heading',{name:'Twice'}).waitFor()
   const twiceId=(await stored()).plans.find(p=>p.name==='Twice').id
+  await other.click('nav a[href="#today"]')
+  await other.waitForSelector('blockquote')
   await openPlanEditor(other,'Twice',twiceId)
   await finishDay(page,'GEN.1',twiceId,0)
   await page.getByText('1 of 2 readings complete').waitFor()
