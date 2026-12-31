@@ -360,6 +360,8 @@ async function checkTwoTabNotes(page) {
   await page.click('[data-action="read JHN.3"]')
   await page.getByText('Mark unread').waitFor()
   assert.ok((await stored()).last?.startsWith('JHN.4'))
+  await page.evaluate(()=>{location.hash='bible/JHN'})
+  await page.waitForSelector('.chapters')
   await page.evaluate(()=>{location.hash='read/JHN.3'})
   await page.waitForSelector('[data-action="verse JHN.3.36"]')
   await other.evaluate(()=>{location.hash='read/JHN.4'})
