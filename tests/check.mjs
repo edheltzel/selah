@@ -8,7 +8,8 @@ const output = process.env.SHOTS || '/private/tmp/selah-check'
 await mkdir(output,{recursive:true})
 const noteConflict='This note was also changed in another tab. Both versions were kept.'
 const libraryUpdated='This library was updated in another tab.'
-const planConflict='This plan was also edited in another tab. Its readings are shown so you can edit them again.'
+const planConflict='Not saved. This plan was changed in another tab, so that version is shown now. Make your changes again, then save.'
+const planDeleted='Not saved. This plan was deleted in another tab.'
 const otherVersion='— Version saved in another tab —'
 const joinNotes=(local,remote)=>local+'\n'+otherVersion+'\n'+remote
 
@@ -68,6 +69,15 @@ function dayDone(plan,key) {
 
 function editorDayLabels(page) {
   return page.locator('#days .line > span').allInnerTexts()
+}
+
+async function heldNotice(page,text) {
+  const box=page.locator('#message')
+  assert.equal(await box.innerText(),text)
+  assert.equal(await box.getAttribute('role'),'alert')
+  await page.waitForTimeout(3000)
+  assert.equal(await box.innerText(),text)
+  assert.equal(await box.getAttribute('role'),'alert')
 }
 
 async function checkTwoTabNotes(page) {
@@ -323,11 +333,18 @@ async function checkTwoTabNotes(page) {
   await other.click('#editor .primary')
   assert.ok(await other.locator('#editor').count())
   assert.deepEqual(dayKeys((await stored()).plans.find(p=>p.id===routesId)),firstOrder)
+  assert.equal(await other.locator('#name').inputValue(),'')
+  assert.deepEqual(await editorDayLabels(other),['Day 1 · Psalm 1','Day 2 · Psalm 3','Day 3 · Psalm 2'])
+  assert.equal(await other.innerText('#message'),'Give your plan a name.')
+  await other.fill('#name','Discard me')
+  await other.click('#editor .primary')
+  assert.ok(await other.locator('#editor').count())
+  assert.deepEqual(dayKeys((await stored()).plans.find(p=>p.id===routesId)),firstOrder)
   assert.equal(await other.locator('#name').inputValue(),'Two routes')
   assert.deepEqual(await editorDayLabels(other),['Day 1 · Psalm 2','Day 2 · Psalm 1','Day 3 · Psalm 3'])
-  assert.equal(await other.innerText('#message'),planConflict)
   assert.equal(await other.locator('[data-action="keep-readings"]').count(),0)
   assert.equal(await other.locator('[data-action="use-other-readings"]').count(),0)
+  await heldNotice(other,planConflict)
   await other.click('[data-action="close"]')
   await writeNote(other,'ZEP.3.17','After refused plan')
   assert.deepEqual(dayKeys((await stored()).plans.find(p=>p.id===routesId)),firstOrder)
@@ -349,6 +366,7 @@ async function checkTwoTabNotes(page) {
   assert.equal(await other.locator('#name').inputValue(),'Evening')
   assert.deepEqual(await editorDayLabels(other),['Day 1 · Psalm 2','Day 2 · Psalm 3','Day 3 · Psalm 1'])
   assert.equal(await other.innerText('#message'),planConflict)
+  assert.equal(await other.locator('#message').getAttribute('role'),'alert')
   await other.fill('#name','Accepted')
   await other.click('#editor .primary')
   await other.getByRole('heading',{name:'Accepted'}).waitFor()
@@ -375,6 +393,29 @@ async function checkTwoTabNotes(page) {
   await other.click('#editor .primary')
   await other.getByRole('heading',{name:'Night'}).waitFor()
   assert.equal((await stored()).plans.find(p=>p.id===routesId).name,'Night')
+
+  await page.click('nav a[href="#plans"]')
+  await page.click('[data-action="new"]')
+  await page.waitForSelector('#editor')
+  await page.fill('#name','Soon gone')
+  await page.selectOption('#book','OBA')
+  await page.click('[data-action="add"]')
+  await page.click('#editor .primary')
+  await page.getByRole('heading',{name:'Soon gone'}).waitFor()
+  const goneId=(await stored()).plans.find(p=>p.name==='Soon gone').id
+  await openPlanEditor(page,'Soon gone',goneId)
+  await openPlanEditor(other,'Soon gone',goneId)
+  await page.fill('#name','Still here')
+  await other.click('[data-action="close"]')
+  await other.click('[data-action="delete '+goneId+'"]')
+  await other.click('[data-action="confirm '+goneId+'"]')
+  await page.waitForFunction(id=>!JSON.parse(localStorage.getItem('selah.v1')).plans.some(p=>p.id===id),goneId)
+  await page.click('#editor .primary')
+  assert.ok(await page.locator('#editor').count())
+  assert.equal(await page.locator('#name').inputValue(),'Still here')
+  assert.ok(!(await stored()).plans.some(p=>p.id===goneId))
+  await heldNotice(page,planDeleted)
+  await page.click('[data-action="close"]')
 
   await page.click('nav a[href="#plans"]')
   await page.click('[data-action="new"]')
