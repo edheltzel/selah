@@ -6,6 +6,62 @@ import {setHidden} from './visibility.mjs'
 const url = process.argv.includes('--portable') ? new URL('../dist/Selah.html', import.meta.url).href : process.env.SELAH_URL || 'http://127.0.0.1:5173/'
 const output = process.env.SHOTS || '/private/tmp/selah-check'
 await mkdir(output,{recursive:true})
+async function writeNote(page,key,text) {
+  await page.evaluate(key=>{location.hash='read/'+key},key)
+  await page.waitForSelector('[data-action="verse '+key+'"]')
+  await page.click('#v'+key.split('.')[2])
+  await page.click('dialog [data-action^="note "]')
+  await page.fill('textarea',text)
+  await page.click('#note .primary')
+}
+
+async function checkTwoTabNotes(page) {
+  const origin=page.url().split('#')[0]
+  const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('selah.v1')))
+  const other=await page.context().newPage()
+  other.setDefaultTimeout(9000)
+  await other.route('**/api/scripture/**',r=>r.fulfill({status:503,json:{error:'unconfigured'}}))
+  await other.route('https://api.nlt.to/**',route=>route.abort())
+  await other.route('https://bible-api.com/**',route=>route.abort())
+  await other.clock.setFixedTime(new Date(2026,11,20,12))
+  await other.goto(origin)
+  await other.waitForFunction(()=>document.querySelector('blockquote')?.textContent.startsWith('“'))
+
+  await writeNote(other,'ROM.8.28','Note from tab B')
+  await writeNote(page,'ROM.8.38','Note from tab A')
+  let study=await stored()
+  assert.equal(study.notes['ROM.8.28'],'Note from tab B')
+  assert.equal(study.notes['ROM.8.38'],'Note from tab A')
+
+  await writeNote(other,'PHI.4.6','Do not be anxious')
+  await page.evaluate(()=>{location.hash='read/ISA.40'})
+  await page.waitForSelector('[data-action="verse ISA.40.1"]')
+  study=await stored()
+  assert.equal(study.notes['ROM.8.28'],'Note from tab B')
+  assert.equal(study.notes['ROM.8.38'],'Note from tab A')
+  assert.equal(study.notes['PHI.4.6'],'Do not be anxious')
+
+  await writeNote(page,'COL.3.2','Set your minds')
+  await page.evaluate(key=>{location.hash='read/'+key},'COL.3.2')
+  await page.waitForSelector('[data-action="verse COL.3.2"]')
+  await page.click('#v2')
+  await page.click('dialog [data-action^="note "]')
+  await page.fill('textarea','Tab A edit')
+  await other.evaluate(key=>{location.hash='read/'+key},'COL.3.2')
+  await other.waitForSelector('[data-action="verse COL.3.2"]')
+  await other.click('#v2')
+  await other.click('dialog [data-action^="note "]')
+  await other.fill('textarea','Tab B edit')
+  await other.click('#note .primary')
+  await page.click('#note .primary')
+  study=await stored()
+  assert.match(study.notes['COL.3.2'],/Tab A edit/)
+  assert.match(study.notes['COL.3.2'],/Tab B edit/)
+  const warning=await page.innerText('#message')+await other.innerText('#message')
+  assert.match(warning,/another tab|both versions|also changed/i)
+  await other.close()
+}
+
 async function checkPlace(page,click,view) {
   const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('selah.v1')))
   const open=async (key,verse)=>{
@@ -212,6 +268,9 @@ async function check(engine,width) {
       }
       return
     }
+    await checkTwoTabNotes(page)
+    await click('nav a[href="#today"]')
+    await page.waitForSelector('blockquote')
     await click('.hero .primary')
     await page.waitForSelector('#v1')
     await view('reader')
