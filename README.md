@@ -100,9 +100,9 @@ Open the same address on your phone. The computer must stay on. Sign in through 
 These translations are licensed, so you need your own API key. KJV needs nothing.
 
 1. Create an account at [API.Bible](https://api.bible/) and request access to the New Living Translation, New International Version 2011 and Contemporary English Version.
-2. Make a file named `.dev.vars` in the `selah` folder:
+2. Make a text file named `.dev.vars` in the `selah` folder. Put this line in it, with your own key:
 
-   ```sh
+   ```text
    API_BIBLE_KEY=your-key
    ```
 
