@@ -82,13 +82,13 @@ function adopt(next:Study) {
   else delete state.read
 }
 
-function saveGuest(local:Study=state,opts?:{fromEditor?:boolean,planId?:string}) {
+function saveGuest(local:Study=state,opts?:{fromEditor?:boolean,planId?:string,existed?:boolean}) {
   if (account) return false
   try {
     const remote=guestStudy()
     const base=seen?parseGuest(seen):emptyStudy()
     const {study:next,conflict,blockedPlan}=mergeGuest(base,local,remote)
-    const deleted=!!opts?.fromEditor && !!opts.planId && base.plans.some(p=>p.id===opts.planId) && !remote.plans.some(p=>p.id===opts.planId)
+    const deleted=!!opts?.fromEditor && !!opts.planId && !!opts.existed && !remote.plans.some(p=>p.id===opts.planId)
     if (opts?.fromEditor && (blockedPlan || deleted)) {
       const {study:synced}=mergeGuest(base,state,remote)
       adopt(synced)
@@ -186,6 +186,7 @@ document.addEventListener('click',async event=>{
       break
     case 'new': case 'edit': {
       if (act==='edit' && !plan) return
+      const existed=!!plan
       const oncommit=(draft:Plan)=>{
         if (!draft.name) return tell('Give your plan a name.')
         if (!draft.days.length) return tell('Add a reading to your plan first.')
@@ -194,7 +195,7 @@ document.addEventListener('click',async event=>{
           if (save()) go('plan/'+draft.id)
           return
         }
-        const result=saveGuest({...state,plans:plansWith(draft)},{fromEditor:true,planId:draft.id})
+        const result=saveGuest({...state,plans:plansWith(draft)},{fromEditor:true,planId:draft.id,existed})
         if (result==='conflict') {
           const stored=guestStudy().plans.find(p=>p.id===draft.id)
           if (!stored) {
