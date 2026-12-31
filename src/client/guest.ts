@@ -95,9 +95,17 @@ function keyedQueue(days:Day[]) {
   return queue
 }
 
-function takeDay(queue:Map<string,Day[]>,key:string) {
+function takeDay(queue:Map<string,Day[]>,key:string,preferred?:Day) {
   const list=queue.get(key)
-  return list?.shift()
+  if (!list?.length) return
+  if (preferred) {
+    const i=list.findIndex(day=>same(day,preferred))
+    if (i>=0) {
+      const [match]=list.splice(i,1)
+      return match
+    }
+  }
+  return list.shift()
 }
 
 function mergeDays(base:Plan|undefined,local:Plan,remote:Plan,sequence:Day[]) {
@@ -105,8 +113,8 @@ function mergeDays(base:Plan|undefined,local:Plan,remote:Plan,sequence:Day[]) {
   const fromLocal=keyedQueue(local.days)
   const fromRemote=keyedQueue(remote.days)
   return sequence.map(day=>{
-    const ours=takeDay(fromLocal,day.key)??day
-    return mergeDay(takeDay(fromBase,day.key),ours,takeDay(fromRemote,day.key))
+    const ours=takeDay(fromLocal,day.key,day)??day
+    return mergeDay(takeDay(fromBase,day.key,day),ours,takeDay(fromRemote,day.key,day))
   })
 }
 

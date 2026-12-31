@@ -24,7 +24,7 @@ function save() {
     saveStudy(state)
     return true
   }
-  return saveGuest()
+  return saveGuest()===true
 }
 
 function plansWith(draft:Plan) {
@@ -82,18 +82,18 @@ function adopt(next:Study) {
   else delete state.read
 }
 
-function saveGuest(local:Study=state,opts?:{fromEditor?:boolean,forcePlan?:boolean}) {
+function saveGuest(local:Study=state,opts?:{fromEditor?:boolean}) {
+  if (account) return false
   try {
     const remote=guestStudy()
     const base=seen?parseGuest(seen):emptyStudy()
     const {study:next,conflict,blockedPlan}=mergeGuest(base,local,remote)
-    if (blockedPlan && opts?.forcePlan) {
-      next.plans=next.plans.map(p=>p.id===blockedPlan.local.id?blockedPlan.local:p)
-    } else if (blockedPlan && opts?.fromEditor) {
-      tell('This plan was also edited in another tab. Readings here: '+blockedPlan.local.days.map(d=>reference(d.key)).join(', ')+'. Readings there: '+blockedPlan.remote.days.map(d=>reference(d.key)).join(', ')+'.')
-      const box=document.querySelector('#plan-conflict')
-      if (box instanceof HTMLElement) box.hidden=false
-      return false
+    if (blockedPlan && opts?.fromEditor) {
+      const {study:synced}=mergeGuest(base,state,remote)
+      adopt(synced)
+      const raw=localStorage.getItem('selah.v1')
+      if (raw) seen=raw
+      return 'conflict'
     }
     const raw=JSON.stringify(next)
     localStorage.setItem('selah.v1', raw)
@@ -184,15 +184,25 @@ document.addEventListener('click',async event=>{
       break
     case 'new': case 'edit': {
       if (act==='edit' && !plan) return
-      const oncommit=(draft:Plan,choice?:'keep'|'theirs')=>{
-        if (choice==='theirs') {
-          const stored=guestStudy().plans.find(p=>p.id===draft.id)
-          if (stored) editor(stored,oncommit)
-          else tell('The other tab no longer has this plan.')
+      const oncommit=(draft:Plan)=>{
+        if (account) {
+          state.plans=plansWith(draft)
+          if (save()) go('plan/'+draft.id)
           return
         }
-        const next:Study={...state,plans:plansWith(draft)}
-        if (saveGuest(next,{fromEditor:true,forcePlan:choice==='keep'})) go('plan/'+draft.id)
+        const result=saveGuest({...state,plans:plansWith(draft)},{fromEditor:true})
+        if (result===true) {
+          go('plan/'+draft.id)
+          return
+        }
+        if (result!=='conflict') return
+        const stored=guestStudy().plans.find(p=>p.id===draft.id)
+        if (!stored) {
+          tell('The other tab no longer has this plan.')
+          return
+        }
+        editor(stored,oncommit)
+        tell('This plan was also edited in another tab. Its readings are shown so you can edit them again.')
       }
       editor(plan,oncommit)
       break
