@@ -103,7 +103,8 @@ function saveGuest(local:Study=state,opts?:{fromEditor?:boolean}) {
       tell('This note was also changed in another tab. Both versions were kept.')
       document.body.append($('#message'))
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name==='ZodError') return false
     tell('Browser storage is full or unavailable. Changes will be lost on reload.')
     return false
   }
@@ -185,24 +186,26 @@ document.addEventListener('click',async event=>{
     case 'new': case 'edit': {
       if (act==='edit' && !plan) return
       const oncommit=(draft:Plan)=>{
+        const missing=!draft.name?'Give your plan a name.':!draft.days.length?'Add a reading to your plan first.':''
         if (account) {
+          if (missing) return tell(missing)
           state.plans=plansWith(draft)
           if (save()) go('plan/'+draft.id)
           return
         }
         const result=saveGuest({...state,plans:plansWith(draft)},{fromEditor:true})
-        if (result===true) {
-          go('plan/'+draft.id)
+        if (result==='conflict') {
+          const stored=guestStudy().plans.find(p=>p.id===draft.id)
+          if (!stored) {
+            tell('The other tab no longer has this plan.')
+            return
+          }
+          editor(stored,oncommit)
+          tell('This plan was also edited in another tab. Its readings are shown so you can edit them again.')
           return
         }
-        if (result!=='conflict') return
-        const stored=guestStudy().plans.find(p=>p.id===draft.id)
-        if (!stored) {
-          tell('The other tab no longer has this plan.')
-          return
-        }
-        editor(stored,oncommit)
-        tell('This plan was also edited in another tab. Its readings are shown so you can edit them again.')
+        if (missing) return tell(missing)
+        if (result===true) go('plan/'+draft.id)
       }
       editor(plan,oncommit)
       break

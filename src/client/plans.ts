@@ -103,8 +103,6 @@ export function editor(plan:Plan | undefined,commit:(draft:Plan)=>void) {
   form.onsubmit=e=>{
     e.preventDefault()
     draft.name=$<HTMLInputElement>('#name').value.trim()
-    if (!draft.name) return tell('Give your plan a name.')
-    if (!draft.days.length) return tell('Add a reading to your plan first.')
     draft.art=Number(new FormData(form).get('cover'))
     commit(draft)
   }
