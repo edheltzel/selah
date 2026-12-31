@@ -87,10 +87,16 @@ Selah only accepts connections from the computer it runs on. [Tailscale](https:/
 tailscale serve --bg 4173
 ```
 
-Tailscale prints a private `https://` address. Start Selah with that address, without a slash at the end:
+Tailscale prints a private `https://` address. If Selah is running, stop it with <kbd>Ctrl</kbd> + <kbd>C</kbd>. Start it again with that address, without a slash at the end:
 
 ```sh
 SELAH_ORIGIN=https://your-computer.your-tailnet.ts.net npm start
+```
+
+In Windows PowerShell:
+
+```powershell
+$env:SELAH_ORIGIN="https://your-computer.your-tailnet.ts.net"; npm start
 ```
 
 Open the same address on your phone. The computer must stay on. Sign in through this address on every device, including the computer.
@@ -142,7 +148,7 @@ npx wrangler deploy
 **4. Add the password secret**
 
 ```sh
-openssl rand -hex 32 | npx wrangler secret put PEPPER
+node -e "console.log(crypto.randomBytes(32).toString('hex'))" | npx wrangler secret put PEPPER
 ```
 
 Accounts won't work until you do this. Set it once and leave it: changing `PEPPER` locks everyone out of their account.
@@ -164,7 +170,7 @@ Open the address Wrangler printed in step 3. To update later, pull the changes, 
 | Signed in on Cloudflare | In your Cloudflare D1 database |
 
 - **Back up:** stop Selah, then copy the `Selah` folder shown above.
-- **Move it:** set `SELAH_HOME` to another folder before you start Selah.
+- **Move it:** stop Selah and copy the files from that folder to the new one. Then set `SELAH_HOME` to the new folder each time you start Selah. Check that you can sign in before you delete the old copy.
 - **Passwords:** there is no email reset, so save yours in a password manager.
 
 ## If something goes wrong
@@ -172,8 +178,8 @@ Open the address Wrangler printed in step 3. To update later, pull the changes, 
 | Problem | Try this |
 | --- | --- |
 | The build stops at a Kokoro download | Check your connection and run `npm run portable` again. |
-| `EADDRINUSE` when starting | Another program is using the port. Run `PORT=4180 npm start` and open that port instead. |
-| "Open Selah at its original address" | Use the exact address Selah printed. `localhost` and `127.0.0.1` count as different addresses. |
+| `EADDRINUSE` when starting | Selah may already be running, so stop it first. To use another port, run `PORT=4180 npm start` (PowerShell: `$env:PORT=4180; npm start`) and open <http://127.0.0.1:4180>. If you use Tailscale, run `tailscale serve --bg 4180` too. |
+| "Open Selah at its original address" | Use `127.0.0.1`, not `localhost`. If you set `SELAH_ORIGIN`, use that address on every device. |
 | NLT, NIV or CEV shows KJV | Check the key and that API.Bible approved the translation, then restart. |
 
 ## Work on Selah
