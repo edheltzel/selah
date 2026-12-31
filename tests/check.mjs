@@ -43,6 +43,28 @@ async function eraseNote(page,key) {
   await page.click('[data-action="eraseNow '+key+'"]')
 }
 
+async function finishDay(page,key,pid,index) {
+  await page.evaluate(({key,pid,index})=>{location.hash=`read/${key}/${pid}/${index}`},{key,pid,index})
+  await page.waitForSelector('[data-action="finish"]')
+  await page.click('[data-action="finish"]')
+}
+
+async function openPlanEditor(page,name,id) {
+  await page.click('nav a[href="#plans"]')
+  await page.getByRole('heading',{name:'My plans'}).waitFor()
+  await page.locator('main .row a').filter({hasText:name}).click()
+  await page.click('[data-action="edit '+id+'"]')
+  await page.waitForSelector('#editor')
+}
+
+function dayKeys(plan) {
+  return plan.days.map(day=>day.key)
+}
+
+function dayDone(plan,key) {
+  return !!plan.days.find(day=>day.key===key)?.done
+}
+
 async function checkTwoTabNotes(page) {
   const origin=page.url().split('#')[0]
   const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('selah.v1')))
@@ -191,6 +213,7 @@ async function checkTwoTabNotes(page) {
   await other.click('#editor .primary')
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('selah.v1')).plans.find(p=>p.id==='0')?.days[0]?.key==='PSA.8')
   await page.click('[data-action="finish"]')
+  assert.equal(await page.innerText('#message'),'This reading changed in another tab.')
   assert.ok(!(await stored()).plans.find(p=>p.id==='0').days.some(d=>d.done))
   await writeNote(page,'HAB.2.2','Unrelated after reorder')
   assert.deepEqual((await stored()).plans.find(p=>p.id==='0').days,[
@@ -227,6 +250,131 @@ async function checkTwoTabNotes(page) {
   await page.waitForSelector('#editor')
   await page.fill('#name','Genesis')
   await page.click('#editor .primary')
+
+  await finishDay(other,'GEN.2','3',1)
+  await other.getByText('1 of 12 readings complete').waitFor()
+  await openPlanEditor(page,'Genesis','3')
+  await finishDay(other,'GEN.1','3',0)
+  await other.getByText('2 of 12 readings complete').waitFor()
+  await finishDay(other,'GEN.2','3',1)
+  await other.getByText('1 of 12 readings complete').waitFor()
+  await page.click('[data-action="down 0"]')
+  await page.click('#editor .primary')
+  study=await stored()
+  let genesisPlan=study.plans.find(p=>p.id==='3')
+  assert.deepEqual(dayKeys(genesisPlan),['GEN.2','GEN.1','GEN.3','GEN.4','GEN.5','GEN.6','GEN.7','GEN.8','GEN.9','GEN.10','GEN.11','GEN.12'])
+  assert.equal(dayDone(genesisPlan,'GEN.1'),true)
+  assert.equal(dayDone(genesisPlan,'GEN.2'),false)
+  assert.equal(genesisPlan.days.find(d=>d.key==='GEN.1').title,'In the Beginning')
+  await openPlanEditor(page,'Genesis','3')
+  await page.click('[data-action="down 0"]')
+  await page.click('#editor .primary')
+  await finishDay(page,'GEN.1','3',0)
+  await page.getByText('0 of 12 readings complete').waitFor()
+
+  await finishDay(other,'GEN.2','3',1)
+  await other.getByText('1 of 12 readings complete').waitFor()
+  await openNote(page,'TIT.1.5','Hold this tab')
+  await openPlanEditor(other,'Genesis','3')
+  await other.selectOption('#book','GEN')
+  await other.selectOption('#chapter','13')
+  await other.click('[data-action="add"]')
+  await other.click('#editor .primary')
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('selah.v1')).plans.find(p=>p.id==='3')?.days.some(d=>d.key==='GEN.13'))
+  await page.click('[data-action="close"]')
+  await finishDay(page,'GEN.1','3',0)
+  await finishDay(page,'GEN.2','3',1)
+  study=await stored()
+  genesisPlan=study.plans.find(p=>p.id==='3')
+  assert.deepEqual(dayKeys(genesisPlan),['GEN.1','GEN.2','GEN.3','GEN.4','GEN.5','GEN.6','GEN.7','GEN.8','GEN.9','GEN.10','GEN.11','GEN.12','GEN.13'])
+  assert.equal(dayDone(genesisPlan,'GEN.1'),true)
+  assert.equal(dayDone(genesisPlan,'GEN.2'),false)
+  await openPlanEditor(page,'Genesis','3')
+  await page.click('[data-action="remove 12"]')
+  await page.click('#editor .primary')
+  await finishDay(page,'GEN.1','3',0)
+  await page.getByText('0 of 12 readings complete').waitFor()
+
+  await page.click('nav a[href="#plans"]')
+  await page.click('[data-action="new"]')
+  await page.waitForSelector('#editor')
+  await page.fill('#name','Two routes')
+  await page.selectOption('#book','PSA')
+  await page.selectOption('#chapter','1')
+  await page.click('[data-action="add"]')
+  await page.click('[data-action="add"]')
+  await page.click('[data-action="add"]')
+  await page.click('#editor .primary')
+  await page.getByRole('heading',{name:'Two routes'}).waitFor()
+  const routesId=(await stored()).plans.find(p=>p.name==='Two routes').id
+  await openPlanEditor(page,'Two routes',routesId)
+  await openPlanEditor(other,'Two routes',routesId)
+  await page.click('[data-action="down 0"]')
+  await page.click('#editor .primary')
+  await page.waitForFunction(id=>JSON.parse(localStorage.getItem('selah.v1')).plans.find(p=>p.id===id)?.days[0]?.key==='PSA.2',routesId)
+  const firstOrder=dayKeys((await stored()).plans.find(p=>p.id===routesId))
+  await other.click('[data-action="down 1"]')
+  await other.click('#editor .primary')
+  assert.ok(await other.locator('#editor').count())
+  assert.deepEqual(dayKeys((await stored()).plans.find(p=>p.id===routesId)),firstOrder)
+  await other.click('[data-action="close"]')
+  await writeNote(other,'ZEP.3.17','After refused plan')
+  assert.deepEqual(dayKeys((await stored()).plans.find(p=>p.id===routesId)),firstOrder)
+  await openPlanEditor(page,'Two routes',routesId)
+  await openPlanEditor(other,'Two routes',routesId)
+  await page.click('[data-action="down 0"]')
+  await page.click('#editor .primary')
+  await other.click('[data-action="down 1"]')
+  await other.click('#editor .primary')
+  await other.click('[data-action="keep-readings"]')
+  await other.getByRole('heading',{name:'Two routes'}).waitFor()
+  assert.deepEqual(dayKeys((await stored()).plans.find(p=>p.id===routesId)),['PSA.2','PSA.3','PSA.1'])
+
+  await page.click('nav a[href="#plans"]')
+  await page.click('[data-action="new"]')
+  await page.waitForSelector('#editor')
+  await page.fill('#name','John 3 ranges')
+  await page.selectOption('#book','JHN')
+  await page.selectOption('#chapter','3')
+  await page.selectOption('#from','1')
+  await page.selectOption('#to','10')
+  await page.click('[data-action="add"]')
+  await page.selectOption('#from','11')
+  await page.selectOption('#to','21')
+  await page.click('[data-action="add"]')
+  await page.click('#editor .primary')
+  await page.getByRole('heading',{name:'John 3 ranges'}).waitFor()
+  const rangesId=(await stored()).plans.find(p=>p.name==='John 3 ranges').id
+  await page.evaluate(({id})=>{location.hash='read/JHN.3.1.10/'+id+'/0'},{id:rangesId})
+  await page.waitForSelector('[data-action="finish"]')
+  await openPlanEditor(other,'John 3 ranges',rangesId)
+  await other.click('[data-action="down 0"]')
+  await other.click('#editor .primary')
+  await page.waitForFunction(id=>JSON.parse(localStorage.getItem('selah.v1')).plans.find(p=>p.id===id)?.days[0]?.key==='JHN.3.11.21',rangesId)
+  await page.click('[data-action="finish"]')
+  assert.equal(await page.innerText('#message'),'This reading changed in another tab.')
+  assert.ok(!(await stored()).plans.find(p=>p.id===rangesId).days.some(d=>d.done))
+
+  await page.evaluate(()=>{location.hash='read/JHN.3'})
+  await page.waitForSelector('[data-action="read JHN.3"]')
+  await page.click('[data-action="read JHN.3"]')
+  await page.getByText('Mark unread').waitFor()
+  assert.ok((await stored()).last?.startsWith('JHN.4'))
+  await page.evaluate(()=>{location.hash='read/JHN.3'})
+  await page.waitForSelector('[data-action="verse JHN.3.36"]')
+  await other.evaluate(()=>{location.hash='read/JHN.4'})
+  await other.waitForSelector('[data-action="verse JHN.4.1"]')
+  await page.waitForFunction(()=>{
+    const s=JSON.parse(localStorage.getItem('selah.v1'))
+    return s.last && s.last.startsWith('JHN.4')
+  })
+  await scrollTo(page,20)
+  await page.waitForFunction(()=>{
+    const s=JSON.parse(localStorage.getItem('selah.v1'))
+    return s.last && s.last.startsWith('JHN.3') && s.verse===20
+  })
+  await page.click('[data-action="read JHN.3"]')
+  await page.getByText('Mark chapter read').waitFor()
   await other.close()
 }
 
