@@ -1,9 +1,10 @@
 import {env,InferenceSession,Tensor} from 'onnxruntime-web/wasm'
-import {phonemize} from 'phonemizer'
+import espeak from './espeak/espeak.js'
 import vocabulary from './kokoro-vocab.json'
 import type {KokoroVoice} from './kokoro.ts'
 
 const vocab:Record<string,number>=vocabulary
+let pronunciation:ReturnType<typeof espeak> | undefined
 let session:InferenceSession | undefined
 let cache:Cache
 let root:string
@@ -30,11 +31,20 @@ async function load() {
   return runtime
 }
 
+async function phonemize(text:string,voice:'en'|'en-us') {
+  const engine=await (pronunciation??=espeak())
+  const pointer=engine.ccall('phonemes','number',['string','string'],[text,voice])
+  if(!pointer) throw Error('Could not pronounce this text.')
+  const lines=engine.UTF8ToString(pointer)
+  engine._free(pointer)
+  return lines.split('\n').filter(Boolean).join(' ')
+}
+
 async function phones(text:string,american:boolean) {
   const parts=text.replace(/[‘’]/g,"'").replace(/(\d),(?=\d)/g,'$1').split(/(\s*[;:,.!?—…"“”()]+\s*)/)
   for(let i=0;i<parts.length;i+=2) {
     const phrase=parts[i]
-    if(phrase) parts[i]=(await phonemize(phrase,american?'en-us':'en')).join(' ')
+    if(phrase) parts[i]=await phonemize(phrase,american?'en-us':'en')
   }
   return parts.join('').replace(/ʲ/g,'j').replace(/r/g,'ɹ').replace(/x/g,'k').replace(/ɬ/g,'l').replace(/ z\b/g,'z').trim()
 }

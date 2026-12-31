@@ -192,6 +192,8 @@ This opens a live-reloading copy at <http://127.0.0.1:5173>. See the [file map](
 
 ## Credits
 
-Selah uses the public domain King James Version from [Open Bibles](https://github.com/seven1m/open-bibles) and [Bible-API.com](https://bible-api.com/), voices from [Kokoro](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) and icons from [Lucide](https://lucide.dev/). See [third-party licenses](licenses.txt) and the [speech runtime notices](public/ort-notices.txt).
+Selah uses the public domain King James Version from [Open Bibles](https://github.com/seven1m/open-bibles) and [Bible-API.com](https://bible-api.com/), voices from [Kokoro](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) and icons from [Lucide](https://lucide.dev/). See [third-party licenses](public/licenses.txt) and the [speech runtime notices](public/ort-notices.txt).
 
-Selah's own code does not have a license yet.
+## License
+
+Selah's own code uses the [MIT License](LICENSE). The program that speaks the downloadable voices includes [eSpeak NG](src/client/audio/espeak/FOLDER.md), which is GPL-3.0-or-later. If you share or host a copy that includes it, you must also follow the GPL and offer its source. The Bible translations, fonts and other parts keep [their own terms](public/licenses.txt).
