@@ -82,13 +82,14 @@ function adopt(next:Study) {
   else delete state.read
 }
 
-function saveGuest(local:Study=state,opts?:{fromEditor?:boolean}) {
+function saveGuest(local:Study=state,opts?:{fromEditor?:boolean,planId?:string}) {
   if (account) return false
   try {
     const remote=guestStudy()
     const base=seen?parseGuest(seen):emptyStudy()
     const {study:next,conflict,blockedPlan}=mergeGuest(base,local,remote)
-    if (blockedPlan && opts?.fromEditor) {
+    const deleted=!!opts?.fromEditor && !!opts.planId && base.plans.some(p=>p.id===opts.planId) && !remote.plans.some(p=>p.id===opts.planId)
+    if (opts?.fromEditor && (blockedPlan || deleted)) {
       const {study:synced}=mergeGuest(base,state,remote)
       adopt(synced)
       const raw=localStorage.getItem('selah.v1')
@@ -186,25 +187,24 @@ document.addEventListener('click',async event=>{
     case 'new': case 'edit': {
       if (act==='edit' && !plan) return
       const oncommit=(draft:Plan)=>{
-        const missing=!draft.name?'Give your plan a name.':!draft.days.length?'Add a reading to your plan first.':''
+        if (!draft.name) return tell('Give your plan a name.')
+        if (!draft.days.length) return tell('Add a reading to your plan first.')
         if (account) {
-          if (missing) return tell(missing)
           state.plans=plansWith(draft)
           if (save()) go('plan/'+draft.id)
           return
         }
-        const result=saveGuest({...state,plans:plansWith(draft)},{fromEditor:true})
+        const result=saveGuest({...state,plans:plansWith(draft)},{fromEditor:true,planId:draft.id})
         if (result==='conflict') {
           const stored=guestStudy().plans.find(p=>p.id===draft.id)
           if (!stored) {
-            tell('The other tab no longer has this plan.')
+            tell('Not saved. This plan was deleted in another tab.',true)
             return
           }
           editor(stored,oncommit)
-          tell('This plan was also edited in another tab. Its readings are shown so you can edit them again.')
+          tell('Not saved. This plan was changed in another tab, so that version is shown now. Make your changes again, then save.',true)
           return
         }
-        if (missing) return tell(missing)
         if (result===true) go('plan/'+draft.id)
       }
       editor(plan,oncommit)

@@ -1,7 +1,7 @@
 import {ArrowDown,ArrowLeft,ArrowRight,ArrowUp,Check,ChevronRight,PenLine,Plus,Trash2,X} from 'lucide'
 import {book,ids,reference,valid} from './scripture.ts'
 import type {Plan,Study} from '../shared/study.ts'
-import {$,art,bookmark,button,esc,icon,main,popup,tell} from './ui.ts'
+import {$,art,bookmark,button,esc,hush,icon,main,popup,tell} from './ui.ts'
 
 export function readingRow(state:Study, plan:Plan, i:number, detail=false): string {
   const item = plan.days[i]
@@ -77,6 +77,8 @@ export function editor(plan:Plan | undefined,commit:(draft:Plan)=>void) {
   from.onchange=updateEnd
   updateBook()
   listDays(draft)
+  form.addEventListener('input',hush)
+  form.addEventListener('change',hush)
   form.onclick=e=>{
     if (!(e.target instanceof Element)) return
     const action=e.target.closest<HTMLElement>('[data-action]')?.dataset.action
@@ -98,6 +100,7 @@ export function editor(plan:Plan | undefined,commit:(draft:Plan)=>void) {
       const [item]=draft.days.splice(i,1)
       if (item && act!=='remove') draft.days.splice(i+(act==='up'?-1:1),0,item)
     }
+    hush()
     listDays(draft)
   }
   form.onsubmit=e=>{
