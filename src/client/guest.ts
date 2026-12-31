@@ -85,23 +85,40 @@ function dayKeys(plan:Plan) {
   return plan.days.map(day=>day.key)
 }
 
+function keyedQueue(days:Day[]) {
+  const queue=new Map<string,Day[]>()
+  for (const day of days) {
+    const list=queue.get(day.key)
+    if (list) list.push(day)
+    else queue.set(day.key,[day])
+  }
+  return queue
+}
+
+function takeDay(queue:Map<string,Day[]>,key:string) {
+  const list=queue.get(key)
+  return list?.shift()
+}
+
+function mergeDays(base:Plan|undefined,local:Plan,remote:Plan,sequence:Day[]) {
+  const fromBase=keyedQueue(base?.days??[])
+  const fromLocal=keyedQueue(local.days)
+  const fromRemote=keyedQueue(remote.days)
+  return sequence.map(day=>{
+    const ours=takeDay(fromLocal,day.key)??day
+    return mergeDay(takeDay(fromBase,day.key),ours,takeDay(fromRemote,day.key))
+  })
+}
+
 function mergePlan(base:Plan|undefined,local:Plan,remote:Plan):Plan|'blocked' {
   const localKeys=dayKeys(local)
   const remoteKeys=dayKeys(remote)
   const baseKeys=base?dayKeys(base):[]
   const name=pick(base?.name,local.name,remote.name)??local.name
   const art=pick(base?.art,local.art,remote.art)??local.art
-  if (same(localKeys,remoteKeys)) {
-    return {
-      id:local.id,
-      name,
-      art,
-      days:local.days.map((day,i)=>mergeDay(base?.days[i],day,remote.days[i]))
-    }
-  }
-  if (base && same(localKeys,baseKeys)) return {id:local.id,name,art,days:remote.days.map(day=>({...day}))}
-  if (base && same(remoteKeys,baseKeys)) return {id:local.id,name,art,days:local.days.map(day=>({...day}))}
-  return 'blocked'
+  const sequence=same(localKeys,remoteKeys)?local.days:base && same(localKeys,baseKeys)?remote.days:base && same(remoteKeys,baseKeys)?local.days:undefined
+  if (!sequence) return 'blocked'
+  return {id:local.id,name,art,days:mergeDays(base,local,remote,sequence)}
 }
 
 export type BlockedPlan={local:Plan,remote:Plan}
