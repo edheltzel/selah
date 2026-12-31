@@ -78,7 +78,6 @@ export function editor(plan:Plan | undefined,commit:(draft:Plan)=>void) {
   updateBook()
   listDays(draft)
   form.addEventListener('input',hush)
-  form.addEventListener('change',hush)
   form.onclick=e=>{
     if (!(e.target instanceof Element)) return
     const action=e.target.closest<HTMLElement>('[data-action]')?.dataset.action

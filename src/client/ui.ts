@@ -22,6 +22,7 @@ export function hush() {
   const box=$('#message')
   box.textContent=''
   box.setAttribute('role','status')
+  if (modal.contains(box)) document.body.append(box)
 }
 
 export function tell(text:string, stay=false) {
