@@ -1,4 +1,4 @@
-import {studySchema,type Plan,type Study} from '../shared/study.ts'
+import {studySchema,type Day,type Plan,type Study} from '../shared/study.ts'
 
 function canonical(value:string):string {
   if (!/^[A-Z0-9]{3}(\.\d{1,3}){1,3}$/.test(value)) return value
@@ -66,14 +66,82 @@ function byId(plans:Plan[]) {
   return Object.fromEntries(plans.map(plan=>[plan.id,plan]))
 }
 
-export function mergeGuest(base:Study,local:Study,remote:Study):{study:Study,conflict:boolean} {
+function pick<T>(base:T|undefined,local:T|undefined,remote:T|undefined) {
+  return local!==base?local:remote
+}
+
+function mergeDay(base:Day|undefined,local:Day,remote:Day|undefined):Day {
+  const day:Day={key:local.key}
+  const title=pick(base?.title,local.title,remote?.title)
+  const cover=pick(base?.cover,local.cover,remote?.cover)
+  const done=pick(base?.done,local.done,remote?.done)
+  if (title!==undefined) day.title=title
+  if (cover!==undefined) day.cover=cover
+  if (done!==undefined) day.done=done
+  return day
+}
+
+function dayKeys(plan:Plan) {
+  return plan.days.map(day=>day.key)
+}
+
+function mergePlan(base:Plan|undefined,local:Plan,remote:Plan):Plan|'blocked' {
+  const localKeys=dayKeys(local)
+  const remoteKeys=dayKeys(remote)
+  const baseKeys=base?dayKeys(base):[]
+  const name=pick(base?.name,local.name,remote.name)??local.name
+  const art=pick(base?.art,local.art,remote.art)??local.art
+  if (same(localKeys,remoteKeys)) {
+    return {
+      id:local.id,
+      name,
+      art,
+      days:local.days.map((day,i)=>mergeDay(base?.days[i],day,remote.days[i]))
+    }
+  }
+  if (base && same(localKeys,baseKeys)) return {id:local.id,name,art,days:remote.days.map(day=>({...day}))}
+  if (base && same(remoteKeys,baseKeys)) return {id:local.id,name,art,days:local.days.map(day=>({...day}))}
+  return 'blocked'
+}
+
+export type BlockedPlan={local:Plan,remote:Plan}
+
+function mergePlans(base:Plan[],local:Plan[],remote:Plan[]):{value:Plan[],blocked?:BlockedPlan} {
+  const fromBase=byId(base)
+  const fromLocal=byId(local)
+  const fromRemote=byId(remote)
+  const ids=same(local,base)?remote.map(plan=>plan.id):[...local.map(plan=>plan.id),...remote.map(plan=>plan.id)]
+  const value:Plan[]=[]
+  let blocked:BlockedPlan|undefined
+  for (const id of new Set(ids)) {
+    const prior=fromBase[id]
+    const ours=fromLocal[id]
+    const theirs=fromRemote[id]
+    if (ours && theirs && same(ours,theirs)) value.push(ours)
+    else if (!ours && !theirs) continue
+    else if (same(ours,prior)) {
+      if (theirs) value.push(theirs)
+    } else if (same(theirs,prior)) {
+      if (ours) value.push(ours)
+    } else if (ours && theirs) {
+      const merged=mergePlan(prior,ours,theirs)
+      if (merged==='blocked') {
+        blocked={local:ours,remote:theirs}
+        value.push(ours)
+      } else value.push(merged)
+    } else if (ours) value.push(ours)
+    else if (theirs) value.push(theirs)
+  }
+  return blocked?{value,blocked}:{value}
+}
+
+export function mergeGuest(base:Study,local:Study,remote:Study):{study:Study,conflict:boolean,blockedPlan?:BlockedPlan} {
   const notes=mergeMaps(base.notes,local.notes,remote.notes,both)
   const saved=mergeMaps(base.saved,local.saved,remote.saved,a=>a)
   const highlights=mergeMaps(base.highlights,local.highlights,remote.highlights,a=>a)
   const read=mergeMaps(base.read??{},local.read??{},remote.read??{},()=>true as const)
-  const planMap=same(local.plans,base.plans)?{value:byId(remote.plans),conflict:false}:same(remote.plans,base.plans)?{value:byId(local.plans),conflict:false}:mergeMaps(byId(base.plans),byId(local.plans),byId(remote.plans),a=>a)
-  const planIds=same(local.plans,base.plans)?remote.plans.map(plan=>plan.id):[...local.plans.map(plan=>plan.id),...remote.plans.map(plan=>plan.id)]
-  let conflict=notes.conflict||saved.conflict||highlights.conflict||read.conflict||planMap.conflict
+  const plans=mergePlans(base.plans,local.plans,remote.plans)
+  let conflict=notes.conflict||saved.conflict||highlights.conflict||read.conflict
   const diary:Study['diary']={}
   for (const day of new Set([...Object.keys(base.diary),...Object.keys(local.diary),...Object.keys(remote.diary)])) {
     const entries=mergeMaps(byKey(base.diary[day]??[]),byKey(local.diary[day]??[]),byKey(remote.diary[day]??[]),a=>a)
@@ -85,7 +153,7 @@ export function mergeGuest(base:Study,local:Study,remote:Study):{study:Study,con
   const last=localPlace?local.last:remote.last
   const verse=localPlace?local.verse:remote.verse
   const study:Study={
-    plans:[...new Set(planIds)].flatMap(id=>planMap.value[id]?[planMap.value[id]]:[]),
+    plans:plans.value,
     notes:notes.value,
     saved:saved.value,
     highlights:highlights.value,
@@ -95,5 +163,7 @@ export function mergeGuest(base:Study,local:Study,remote:Study):{study:Study,con
   if (last) study.last=last
   if (verse) study.verse=verse
   if (Object.keys(read.value).length || base.read || local.read || remote.read) study.read=read.value
-  return {study:studySchema.parse(study),conflict}
+  const result:{study:Study,conflict:boolean,blockedPlan?:BlockedPlan}={study:studySchema.parse(study),conflict}
+  if (plans.blocked) result.blockedPlan=plans.blocked
+  return result
 }
