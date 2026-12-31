@@ -43,7 +43,7 @@ function trackPlace(state:Study,base:string,target:HTMLElement,save:()=>boolean)
     if (!current) return
     const verse=Number(current.id.slice(1))
     if (verse===state.verse && state.last && chapterKey(state.last)===base) return
-    state.last=base
+    if (!state.last || chapterKey(state.last)!==base) state.last=base
     state.verse=verse
     save()
   }
