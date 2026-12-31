@@ -40,7 +40,6 @@ export function tell(text:string, stay=false) {
 
 export function popup(title:string, content:string) {
   hush()
-  if (modal.contains($('#message'))) document.body.append($('#message'))
   modal.innerHTML = `<div class="line"><h2 id="dialog-title">${esc(title)}</h2>${button('close','Close',X)}</div>${content}`
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
