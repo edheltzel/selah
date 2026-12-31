@@ -1,6 +1,6 @@
 import {account,downloadStudy,flush,restore,saveStudy,signout} from './account.ts'
 import type {Study} from '../shared/study.ts'
-import {parseGuest} from './guest.ts'
+import {mergeGuest,parseGuest} from './guest.ts'
 import {dayKey,reference,selectVersion,valid,type Reading} from './scripture.ts'
 import {accountForm,emptyStudy,header,offlineNlt,profile} from './settings.ts'
 import {calendar,compact,diary,home,type CalendarView} from './calendar.ts'
@@ -14,6 +14,7 @@ import {$,esc,main,modal,popup,tell} from './ui.ts'
 const today=dayKey()
 const view:CalendarView={today,selectedDay:today,month:new Date(today.slice(0,7)+'-01T12:00')}
 let state:Study
+let seen=''
 let page:string
 let reading:Promise<Reading> | undefined
 let activeDay:PlanReading | undefined
@@ -23,22 +24,60 @@ function save() {
     saveStudy(state)
     return true
   }
-  return saveGuest(state)
+  return saveGuest()
 }
 
-function saveGuest(study:Study) {
+function adoptPlans(next:Study['plans']) {
+  const incoming=new Map(next.map(plan=>[plan.id,plan]))
+  for (const plan of [...state.plans]) {
+    const copy=incoming.get(plan.id)
+    if (!copy) {
+      state.plans.splice(state.plans.indexOf(plan),1)
+      continue
+    }
+    plan.name=copy.name
+    plan.art=copy.art
+    if (plan.days.length===copy.days.length) {
+      for (const [index,day] of copy.days.entries()) Object.assign(plan.days[index]!,day)
+    } else plan.days=copy.days
+    incoming.delete(plan.id)
+  }
+  state.plans.push(...incoming.values())
+}
+
+function adopt(next:Study) {
+  adoptPlans(next.plans)
+  state.notes=next.notes
+  state.saved=next.saved
+  state.highlights=next.highlights
+  state.diary=next.diary
+  state.size=next.size
+  if (next.last) state.last=next.last
+  else delete state.last
+  if (next.verse) state.verse=next.verse
+  else delete state.verse
+  if (next.read) state.read=next.read
+  else delete state.read
+}
+
+function saveGuest() {
   try {
-    localStorage.setItem('selah.v1', JSON.stringify(study))
+    const remote=guestStudy()
+    const base=seen?parseGuest(seen):emptyStudy()
+    const {study:next,conflict}=mergeGuest(base,state,remote)
+    const raw=JSON.stringify(next)
+    localStorage.setItem('selah.v1', raw)
+    seen=raw
+    adopt(next)
+    if (conflict) {
+      tell('This note was also changed in another tab. Both versions were kept.')
+      document.body.append($('#message'))
+    }
   } catch {
     tell('Browser storage is full or unavailable. Changes will be lost on reload.')
     return false
   }
   return true
-}
-
-function savePlace() {
-  if (account || !state.last || !state.verse) return save()
-  return saveGuest({...guestStudy(),last:state.last,verse:state.verse})
 }
 
 function go(path:string) {
@@ -72,7 +111,7 @@ function render(resume=false) {
     }
     case 'diary': diary(state,view); break
     case 'notes': notes(state); break
-    case 'read': reader(state,id,activeDay,resume || pid==='resume',save,savePlace,current=>reading=Promise.resolve(current)); break
+    case 'read': reader(state,id,activeDay,resume || pid==='resume',save,save,current=>reading=Promise.resolve(current)); break
     default: reading=home(state,view)
   }
 }
@@ -206,9 +245,31 @@ function guestStudy(): Study {
   return parseGuest(raw)
 }
 
+window.addEventListener('storage',event=>{
+  if (account || event.key!=='selah.v1' || event.newValue==null || !state) return
+  if (modal.open) {
+    tell('This library was updated in another tab.')
+    document.body.append($('#message'))
+    return
+  }
+  try {
+    const remote=parseGuest(event.newValue)
+    const base=seen?parseGuest(seen):emptyStudy()
+    const {study:next,conflict}=mergeGuest(base,state,remote)
+    adopt(next)
+    seen=event.newValue
+    if (conflict) {
+      tell('This note was also changed in another tab. Both versions were kept.')
+      document.body.append($('#message'))
+    }
+    if (page==='notes') notes(state)
+  } catch { /* keep this tab's copy if the other tab wrote invalid data */ }
+})
+
 async function start() {
   try {
     state=await restore() ?? guestStudy()
+    seen=JSON.stringify(state)
   } catch (error) {
     const expired=error instanceof Error && 'status' in error && error.status===401
     main.innerHTML=`<section class="narrow title"><h1>Selah</h1><p>${expired?'Your session ended. Sign in again to open your library.':'Your library could not be opened. Check your connection and try again.'}</p>

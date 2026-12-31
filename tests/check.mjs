@@ -33,13 +33,13 @@ async function checkTwoTabNotes(page) {
   assert.equal(study.notes['ROM.8.28'],'Note from tab B')
   assert.equal(study.notes['ROM.8.38'],'Note from tab A')
 
-  await writeNote(other,'PHI.4.6','Do not be anxious')
+  await writeNote(other,'PHP.4.6','Do not be anxious')
   await page.evaluate(()=>{location.hash='read/ISA.40'})
   await page.waitForSelector('[data-action="verse ISA.40.1"]')
   study=await stored()
   assert.equal(study.notes['ROM.8.28'],'Note from tab B')
   assert.equal(study.notes['ROM.8.38'],'Note from tab A')
-  assert.equal(study.notes['PHI.4.6'],'Do not be anxious')
+  assert.equal(study.notes['PHP.4.6'],'Do not be anxious')
 
   await writeNote(page,'COL.3.2','Set your minds')
   await page.evaluate(key=>{location.hash='read/'+key},'COL.3.2')
