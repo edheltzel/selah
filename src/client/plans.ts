@@ -40,7 +40,7 @@ function numbers(count:number,selected=1,first=1): string {
   }).join('')
 }
 
-export function editor(plan:Plan | undefined,commit:(draft:Plan)=>void) {
+export function editor(plan:Plan | undefined,commit:(draft:Plan,choice?:'keep'|'theirs')=>void) {
   const draft:Plan=plan?structuredClone(plan):{name:'',art:6,days:[],id:crypto.randomUUID()}
   const options=ids.map(id=>`<option value="${id}">${book(id)[0]}</option>`).join('')
   popup(plan?'Edit plan':'New plan',`<form id="editor">
@@ -53,6 +53,11 @@ export function editor(plan:Plan | undefined,commit:(draft:Plan)=>void) {
       <button type="button" data-action="add" class="link">${icon(Plus,17)} Add reading</button>
     </fieldset>
     <button class="primary">${plan?'Save changes':'Create plan'}</button>
+    <div id="plan-conflict" hidden>
+      <p>This plan was also edited in another tab.</p>
+      <button type="button" data-action="keep-readings" class="link">Keep my readings</button>
+      <button type="button" data-action="use-other-readings" class="link">Use the other tab's readings</button>
+    </div>
     </form>`)
   const form=$<HTMLFormElement>('#editor')
   const bookField=$<HTMLSelectElement>('#book')
@@ -97,15 +102,29 @@ export function editor(plan:Plan | undefined,commit:(draft:Plan)=>void) {
       const i=Number(index)
       const [item]=draft.days.splice(i,1)
       if (item && act!=='remove') draft.days.splice(i+(act==='up'?-1:1),0,item)
+    } else if (act==='keep-readings'||act==='use-other-readings') {
+      if (!readForm()) return
+      commit(draft,act==='keep-readings'?'keep':'theirs')
+      return
     }
     listDays(draft)
   }
+  const readForm=()=>{
+    draft.name=$<HTMLInputElement>('#name').value.trim()
+    if (!draft.name) {
+      tell('Give your plan a name.')
+      return false
+    }
+    if (!draft.days.length) {
+      tell('Add a reading to your plan first.')
+      return false
+    }
+    draft.art=Number(new FormData(form).get('cover'))
+    return true
+  }
   form.onsubmit=e=>{
     e.preventDefault()
-    draft.name=$<HTMLInputElement>('#name').value.trim()
-    if (!draft.name) return tell('Give your plan a name.')
-    if (!draft.days.length) return tell('Add a reading to your plan first.')
-    draft.art=Number(new FormData(form).get('cover'))
+    if (!readForm()) return
     commit(draft)
   }
 }

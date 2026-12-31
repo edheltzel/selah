@@ -144,7 +144,7 @@ function mergePlans(base:Plan[],local:Plan[],remote:Plan[]):{value:Plan[],blocke
       const merged=mergePlan(prior,ours,theirs)
       if (merged==='blocked') {
         blocked={local:ours,remote:theirs}
-        value.push(ours)
+        value.push(theirs)
       } else value.push(merged)
     } else if (ours) value.push(ours)
     else if (theirs) value.push(theirs)

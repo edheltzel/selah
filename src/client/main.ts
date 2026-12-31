@@ -1,5 +1,5 @@
 import {account,downloadStudy,flush,restore,saveStudy,signout} from './account.ts'
-import type {Day,Study} from '../shared/study.ts'
+import type {Day,Plan,Study} from '../shared/study.ts'
 import {mergeGuest,parseGuest} from './guest.ts'
 import {chapterKey,dayKey,reference,selectVersion,valid,type Reading} from './scripture.ts'
 import {accountForm,emptyStudy,header,offlineNlt,profile} from './settings.ts'
@@ -25,6 +25,14 @@ function save() {
     return true
   }
   return saveGuest()
+}
+
+function plansWith(draft:Plan) {
+  const plans=[...state.plans]
+  const index=plans.findIndex(p=>p.id===draft.id)
+  if (index<0) return [draft,...plans]
+  plans[index]=draft
+  return plans
 }
 
 function adoptDay(day:Day,copy:Day) {
@@ -74,13 +82,17 @@ function adopt(next:Study) {
   else delete state.read
 }
 
-function saveGuest() {
+function saveGuest(local:Study=state,opts?:{fromEditor?:boolean,forcePlan?:boolean}) {
   try {
     const remote=guestStudy()
     const base=seen?parseGuest(seen):emptyStudy()
-    const {study:next,conflict,blockedPlan}=mergeGuest(base,state,remote)
-    if (blockedPlan && modal.open && document.querySelector('#editor')) {
+    const {study:next,conflict,blockedPlan}=mergeGuest(base,local,remote)
+    if (blockedPlan && opts?.forcePlan) {
+      next.plans=next.plans.map(p=>p.id===blockedPlan.local.id?blockedPlan.local:p)
+    } else if (blockedPlan && opts?.fromEditor) {
       tell('This plan was also edited in another tab. Readings here: '+blockedPlan.local.days.map(d=>reference(d.key)).join(', ')+'. Readings there: '+blockedPlan.remote.days.map(d=>reference(d.key)).join(', ')+'.')
+      const box=document.querySelector('#plan-conflict')
+      if (box instanceof HTMLElement) box.hidden=false
       return false
     }
     const raw=JSON.stringify(next)
@@ -170,15 +182,21 @@ document.addEventListener('click',async event=>{
       view.month=new Date(key.slice(0,7)+'-01T12:00')
       go('diary')
       break
-    case 'new': case 'edit':
+    case 'new': case 'edit': {
       if (act==='edit' && !plan) return
-      editor(plan,draft=>{
-        const index=state.plans.findIndex(p=>p.id===draft.id)
-        if (index<0) state.plans.unshift(draft)
-        else state.plans[index]=draft
-        if (save()) go('plan/'+draft.id)
-      })
+      const oncommit=(draft:Plan,choice?:'keep'|'theirs')=>{
+        if (choice==='theirs') {
+          const stored=guestStudy().plans.find(p=>p.id===draft.id)
+          if (stored) editor(stored,oncommit)
+          else tell('The other tab no longer has this plan.')
+          return
+        }
+        const next:Study={...state,plans:plansWith(draft)}
+        if (saveGuest(next,{fromEditor:true,forcePlan:choice==='keep'})) go('plan/'+draft.id)
+      }
+      editor(plan,oncommit)
       break
+    }
     case 'delete':
       if (!plan) return
       popup('Delete plan?',`<p>This removes “${esc(plan.name)}” and its progress. Your diary and notes will stay.</p><button class="primary" data-action="confirm ${key}">Delete plan</button>`)
