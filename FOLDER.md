@@ -1,6 +1,6 @@
 # Selah
 
-Start in [src/client/main.ts](src/client/main.ts) for navigation and [src/client/style.css](src/client/style.css) for appearance. The root `index.html` loads both through Vite.
+See the [README](README.md) to install Selah. Start in [src/client/main.ts](src/client/main.ts) for navigation and [src/client/style.css](src/client/style.css) for appearance. The root `index.html` loads both through Vite.
 
 | Folder | What to edit |
 | --- | --- |
@@ -13,7 +13,7 @@ Start in [src/client/main.ts](src/client/main.ts) for navigation and [src/client
 | [cloudflare](cloudflare/FOLDER.md) | D1 schema and response headers |
 | [scripts](scripts/FOLDER.md) | Voice assets and standalone HTML packaging |
 | [tests](tests/FOLDER.md) | Browser, account and scripture checks |
-| [docs](docs/README.md) | Design notes, local setup, licensing and deployment |
+| [docs](docs/README.md) | Design notes, licensing and deployment, with README screenshots in `images` |
 
 Use Node 24.12 or newer. Run `npm ci`, then `npm run dev`. Keep the dev server running for `npm test`. Run `npm run portable` before `npm start` or `npm test -- --portable`. The first build downloads the pinned speech assets.
 
