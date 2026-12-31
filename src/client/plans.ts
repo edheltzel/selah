@@ -1,7 +1,7 @@
 import {ArrowDown,ArrowLeft,ArrowRight,ArrowUp,Check,ChevronRight,PenLine,Plus,Trash2,X} from 'lucide'
 import {book,ids,reference,valid} from './scripture.ts'
 import type {Plan,Study} from '../shared/study.ts'
-import {$,art,bookmark,button,esc,icon,main,popup,tell} from './ui.ts'
+import {$,art,bookmark,button,esc,hush,icon,main,popup,tell} from './ui.ts'
 
 export function readingRow(state:Study, plan:Plan, i:number, detail=false): string {
   const item = plan.days[i]
@@ -44,7 +44,7 @@ export function editor(plan:Plan | undefined,commit:(draft:Plan)=>void) {
   const draft:Plan=plan?structuredClone(plan):{name:'',art:6,days:[],id:crypto.randomUUID()}
   const options=ids.map(id=>`<option value="${id}">${book(id)[0]}</option>`).join('')
   popup(plan?'Edit plan':'New plan',`<form id="editor">
-    <label>Plan name<input id="name" required maxlength="60" placeholder="e.g. A week of peace" value="${esc(draft.name)}" autofocus></label>
+    <label>Plan name<input id="name" maxlength="60" placeholder="e.g. A week of peace" value="${esc(draft.name)}" autofocus></label>
     <fieldset><legend>Cover</legend><div class="covers">${Array.from({length:9},(_,i)=>`<label><input type="radio" name="cover" value="${i}" aria-label="Cover ${i+1}" ${draft.art===i?'checked':''}>${art(i)}</label>`).join('')}</div></fieldset>
     <div id="days"></div>
     <fieldset><legend>Reading for day <span id="day-number"></span></legend>
@@ -77,6 +77,7 @@ export function editor(plan:Plan | undefined,commit:(draft:Plan)=>void) {
   from.onchange=updateEnd
   updateBook()
   listDays(draft)
+  form.addEventListener('input',hush)
   form.onclick=e=>{
     if (!(e.target instanceof Element)) return
     const action=e.target.closest<HTMLElement>('[data-action]')?.dataset.action
@@ -98,13 +99,12 @@ export function editor(plan:Plan | undefined,commit:(draft:Plan)=>void) {
       const [item]=draft.days.splice(i,1)
       if (item && act!=='remove') draft.days.splice(i+(act==='up'?-1:1),0,item)
     }
+    hush()
     listDays(draft)
   }
   form.onsubmit=e=>{
     e.preventDefault()
     draft.name=$<HTMLInputElement>('#name').value.trim()
-    if (!draft.name) return tell('Give your plan a name.')
-    if (!draft.days.length) return tell('Add a reading to your plan first.')
     draft.art=Number(new FormData(form).get('cover'))
     commit(draft)
   }

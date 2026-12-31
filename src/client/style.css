@@ -151,6 +151,7 @@ form{grid-template-columns:minmax(0,1fr)}
 #days .line{border-bottom:1px solid var(--line)}
 #days:empty{display:none}
 #message:not(:empty){position:fixed;z-index:10;bottom:96px;left:50%;transform:translateX(-50%);color:white;background:var(--green);border-radius:18px;padding:12px 20px;text-align:center;font-size:14px;width:max-content;max-width:90vw}
+dialog #message:not(:empty){position:static;transform:none;left:auto;bottom:auto;z-index:auto;width:auto;max-width:none;margin:0 0 16px}
 @media(hover:hover){
   nav a:hover,.icon:hover,.tabs button:hover,.dates button:hover:not(.today,.read),.verse:hover:not(.highlight){background:var(--soft)}
   .primary:hover{background:#276654}

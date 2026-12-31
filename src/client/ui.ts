@@ -16,17 +16,30 @@ export const art = (i:number) => `<span aria-hidden="true" class="art" style="ba
 export const esc = (value:unknown) => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 export const button = (action:string, label:string, shape:IconNode, style='icon', size=20) => `<button data-action="${action}" aria-label="${label}" title="${label}" class="${style}">${icon(shape,size)}</button>`
 
-export function tell(text:string) {
+export function hush() {
+  clearTimeout(messageTimer)
+  messageTimer=undefined
+  const box=$('#message')
+  box.textContent=''
+  box.setAttribute('role','status')
+  if (modal.contains(box)) document.body.append(box)
+}
+
+export function tell(text:string, stay=false) {
   const box = $('#message')
+  box.setAttribute('role', stay ? 'alert' : 'status')
   ;(modal.open ? modal : document.body).append(box)
   box.textContent = text
   clearTimeout(messageTimer)
-  messageTimer = window.setTimeout(()=>box.textContent='',2600)
+  if (stay) {
+    messageTimer=undefined
+    return
+  }
+  messageTimer = window.setTimeout(hush,2600)
 }
 
 export function popup(title:string, content:string) {
-  $('#message').textContent=''
-  if (modal.contains($('#message'))) document.body.append($('#message'))
+  hush()
   modal.innerHTML = `<div class="line"><h2 id="dialog-title">${esc(title)}</h2>${button('close','Close',X)}</div>${content}`
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
