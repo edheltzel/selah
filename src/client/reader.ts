@@ -30,8 +30,11 @@ export function readLabel(state:Study,base:string) {
 function trackPlace(state:Study,base:string,target:HTMLElement,save:()=>boolean) {
   let settled=window.scrollY
   const title=$('.reader .title')
+  const next=nextChapter(base)
   const commit=()=>{
-    if (!target.isConnected || !state.last || chapterKey(state.last)!==base) return
+    if (!target.isConnected) return
+    const finished=!!(state.read?.[base] && state.last && next && chapterKey(state.last)===next)
+    if (finished) return
     if ($('header').getBoundingClientRect().bottom>0) return
     const verses=[...target.querySelectorAll('.verse')]
     if (!verses[0]) return
@@ -39,7 +42,8 @@ function trackPlace(state:Study,base:string,target:HTMLElement,save:()=>boolean)
     const current=verses.find(node=>node.getBoundingClientRect().bottom>line)
     if (!current) return
     const verse=Number(current.id.slice(1))
-    if (verse===state.verse) return
+    if (verse===state.verse && state.last && chapterKey(state.last)===base) return
+    state.last=base
     state.verse=verse
     save()
   }
