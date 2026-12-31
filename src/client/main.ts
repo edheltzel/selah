@@ -1,7 +1,7 @@
 import {account,downloadStudy,flush,restore,saveStudy,signout} from './account.ts'
 import type {Day,Plan,Study} from '../shared/study.ts'
 import {mergeGuest,parseGuest} from './guest.ts'
-import {chapterKey,dayKey,reference,selectVersion,valid,type Reading} from './scripture.ts'
+import {dayKey,reference,selectVersion,valid,type Reading} from './scripture.ts'
 import {accountForm,emptyStudy,header,offlineNlt,profile} from './settings.ts'
 import {calendar,compact,diary,home,type CalendarView} from './calendar.ts'
 import {editor,planPage,plans} from './plans.ts'
@@ -141,7 +141,7 @@ function render(resume=false) {
     }
     case 'diary': diary(state,view); break
     case 'notes': notes(state); break
-    case 'read': reader(state,id,activeDay,resume || pid==='resume',save,save,current=>reading=Promise.resolve(current)); break
+    case 'read': reader(state,id,activeDay,resume || pid==='resume',save,current=>reading=Promise.resolve(current)); break
     default: reading=home(state,view)
   }
 }
@@ -211,7 +211,7 @@ document.addEventListener('click',async event=>{
       const plan=state.plans.find(p=>p.id===reading.plan.id)
       const item=plan?.days[reading.index]
       const shown=location.hash.slice(1).split('/')[1]??''
-      if (!plan || !item || chapterKey(item.key)!==chapterKey(shown)) {
+      if (!plan || !item || item.key!==shown) {
         tell('This reading changed in another tab.')
         return
       }

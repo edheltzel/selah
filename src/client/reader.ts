@@ -15,10 +15,16 @@ export function settlePlace(keep:boolean) {
   if (keep) commit()
 }
 
+let advanced:string | undefined
 export function markRead(state:Study,base:string,read:boolean) {
   const marks=state.read??={}
-  if (read) marks[base]=true
-  else delete marks[base]
+  if (read) {
+    marks[base]=true
+    advanced=base
+  } else {
+    delete marks[base]
+    if (advanced===base) advanced=undefined
+  }
   state.last=read?nextChapter(base)??base:base
   delete state.verse
 }
@@ -30,11 +36,9 @@ export function readLabel(state:Study,base:string) {
 function trackPlace(state:Study,base:string,target:HTMLElement,save:()=>boolean) {
   let settled=window.scrollY
   const title=$('.reader .title')
-  const next=nextChapter(base)
   const commit=()=>{
     if (!target.isConnected) return
-    const finished=!!(state.read?.[base] && state.last && next && chapterKey(state.last)===next)
-    if (finished) return
+    if (advanced===base) return
     if ($('header').getBoundingClientRect().bottom>0) return
     const verses=[...target.querySelectorAll('.verse')]
     if (!verses[0]) return
@@ -57,7 +61,8 @@ function trackPlace(state:Study,base:string,target:HTMLElement,save:()=>boolean)
   document.addEventListener('scroll',track,{passive:true})
 }
 
-export function reader(state:Study,key:string,reading:PlanReading | undefined,resume:boolean,save:()=>boolean,savePlace:()=>boolean,onReading:(current:Reading)=>void) {
+export function reader(state:Study,key:string,reading:PlanReading | undefined,resume:boolean,save:()=>boolean,onReading:(current:Reading)=>void) {
+  advanced=undefined
   const [id='',number,from,to=from]=key.split('.')
   const c=Number(number)
   const base=id+'.'+c
@@ -117,7 +122,7 @@ export function reader(state:Study,key:string,reading:PlanReading | undefined,re
     history.scrollRestoration=place?'manual':'auto'
     if (place) restore()
     else if (from && +from>2) document.querySelector('.verse.focus')?.scrollIntoView({block:'center'})
-    trackPlace(state,base,target,savePlace)
+    trackPlace(state,base,target,save)
     if (!place) return
     const restored=window.scrollY
     await document.fonts.ready
