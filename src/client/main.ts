@@ -303,7 +303,8 @@ function guestStudy(): Study {
 window.addEventListener('storage',event=>{
   if (account || event.key!=='selah.v1' || event.newValue==null || !state) return
   if (modal.open) {
-    tell('This library was updated in another tab.')
+    const box=$('#message')
+    if (box.getAttribute('role')!=='alert' || !box.textContent) tell('This library was updated in another tab.')
     return
   }
   try {
