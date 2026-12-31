@@ -170,7 +170,7 @@ Open the address Wrangler printed in step 3. To update later, pull the changes, 
 | Signed in on Cloudflare | In your Cloudflare D1 database |
 
 - **Back up:** stop Selah, then copy the `Selah` folder shown above.
-- **Move it:** stop Selah and copy the files from that folder to the new one. Then set `SELAH_HOME` to the new folder each time you start Selah. Check that you can sign in before you delete the old copy.
+- **Move it:** stop Selah, copy the files to the new folder and rename the old one. From then on, start Selah with `SELAH_HOME=/path/to/folder npm start` (PowerShell: `$env:SELAH_HOME="C:\path\to\folder"; npm start`). Once you can sign in, you can delete the old copy.
 - **Passwords:** there is no email reset, so save yours in a password manager.
 
 ## If something goes wrong
