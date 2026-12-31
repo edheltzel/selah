@@ -44,7 +44,7 @@ export function editor(plan:Plan | undefined,commit:(draft:Plan)=>void) {
   const draft:Plan=plan?structuredClone(plan):{name:'',art:6,days:[],id:crypto.randomUUID()}
   const options=ids.map(id=>`<option value="${id}">${book(id)[0]}</option>`).join('')
   popup(plan?'Edit plan':'New plan',`<form id="editor">
-    <label>Plan name<input id="name" required maxlength="60" placeholder="e.g. A week of peace" value="${esc(draft.name)}" autofocus></label>
+    <label>Plan name<input id="name" maxlength="60" placeholder="e.g. A week of peace" value="${esc(draft.name)}" autofocus></label>
     <fieldset><legend>Cover</legend><div class="covers">${Array.from({length:9},(_,i)=>`<label><input type="radio" name="cover" value="${i}" aria-label="Cover ${i+1}" ${draft.art===i?'checked':''}>${art(i)}</label>`).join('')}</div></fieldset>
     <div id="days"></div>
     <fieldset><legend>Reading for day <span id="day-number"></span></legend>
