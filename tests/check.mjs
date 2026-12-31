@@ -445,6 +445,12 @@ async function checkTwoTabNotes(page) {
   })
   await page.click('[data-action="read JHN.3"]')
   await page.getByText('Mark chapter read').waitFor()
+  await page.evaluate(()=>{location.hash='read/GEN.1'})
+  await page.waitForSelector('[data-action="read GEN.1"]')
+  await page.click('[data-action="read GEN.1"]')
+  await page.evaluate(()=>{location.hash='read/PSA.1'})
+  await page.waitForSelector('[data-action="read PSA.1"]')
+  await page.click('[data-action="read PSA.1"]')
   await other.close()
 }
 
