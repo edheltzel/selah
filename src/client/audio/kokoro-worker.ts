@@ -4,7 +4,7 @@ import vocabulary from './kokoro-vocab.json'
 import type {KokoroVoice} from './kokoro.ts'
 
 const vocab:Record<string,number>=vocabulary
-const pronunciation=espeak()
+let pronunciation:ReturnType<typeof espeak> | undefined
 let session:InferenceSession | undefined
 let cache:Cache
 let root:string
@@ -32,7 +32,7 @@ async function load() {
 }
 
 async function phonemize(text:string,voice:'en'|'en-us') {
-  const engine=await pronunciation
+  const engine=await (pronunciation??=espeak())
   const pointer=engine.ccall('phonemes','number',['string','string'],[text,voice])
   if(!pointer) throw Error('Could not pronounce this text.')
   const lines=engine.UTF8ToString(pointer)
