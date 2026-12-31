@@ -1,7 +1,7 @@
 import {account,downloadStudy,flush,restore,saveStudy,signout} from './account.ts'
-import type {Study} from '../shared/study.ts'
+import type {Day,Study} from '../shared/study.ts'
 import {mergeGuest,parseGuest} from './guest.ts'
-import {dayKey,reference,selectVersion,valid,type Reading} from './scripture.ts'
+import {chapterKey,dayKey,reference,selectVersion,valid,type Reading} from './scripture.ts'
 import {accountForm,emptyStudy,header,offlineNlt,profile} from './settings.ts'
 import {calendar,compact,diary,home,type CalendarView} from './calendar.ts'
 import {editor,planPage,plans} from './plans.ts'
@@ -27,6 +27,16 @@ function save() {
   return saveGuest()
 }
 
+function adoptDay(day:Day,copy:Day) {
+  day.key=copy.key
+  if (copy.title!==undefined) day.title=copy.title
+  else delete day.title
+  if (copy.cover!==undefined) day.cover=copy.cover
+  else delete day.cover
+  if (copy.done!==undefined) day.done=copy.done
+  else delete day.done
+}
+
 function adoptPlans(next:Study['plans']) {
   const incoming=new Map(next.map(plan=>[plan.id,plan]))
   for (const plan of [...state.plans]) {
@@ -38,7 +48,11 @@ function adoptPlans(next:Study['plans']) {
     plan.name=copy.name
     plan.art=copy.art
     if (plan.days.length===copy.days.length) {
-      for (const [index,day] of copy.days.entries()) Object.assign(plan.days[index]!,day)
+      for (const [index,day] of copy.days.entries()) {
+        const current=plan.days[index]
+        if (current && current.key===day.key) adoptDay(current,day)
+        else plan.days[index]=day
+      }
     } else plan.days=copy.days
     incoming.delete(plan.id)
   }
@@ -64,7 +78,11 @@ function saveGuest() {
   try {
     const remote=guestStudy()
     const base=seen?parseGuest(seen):emptyStudy()
-    const {study:next,conflict}=mergeGuest(base,state,remote)
+    const {study:next,conflict,blockedPlan}=mergeGuest(base,state,remote)
+    if (blockedPlan && modal.open && document.querySelector('#editor')) {
+      tell('This plan was also edited in another tab. Readings here: '+blockedPlan.local.days.map(d=>reference(d.key)).join(', ')+'. Readings there: '+blockedPlan.remote.days.map(d=>reference(d.key)).join(', ')+'.')
+      return false
+    }
     const raw=JSON.stringify(next)
     localStorage.setItem('selah.v1', raw)
     seen=raw
@@ -170,12 +188,18 @@ document.addEventListener('click',async event=>{
       if (save()) go('plans')
       break
     case 'finish': {
-      if (!activeDay) return
-      const item=activeDay.plan.days[activeDay.index]
-      if (!item) return
+      const reading=activeDay
+      if (!reading) return
+      const plan=state.plans.find(p=>p.id===reading.plan.id)
+      const item=plan?.days[reading.index]
+      const shown=location.hash.slice(1).split('/')[1]??''
+      if (!plan || !item || chapterKey(item.key)!==chapterKey(shown)) {
+        tell('This reading changed in another tab.')
+        return
+      }
       item.done=!item.done
       if (item.key.split('.').length===2) markRead(state,item.key,item.done)
-      if (save()) go('plan/'+activeDay.plan.id)
+      if (save()) go('plan/'+plan.id)
       break
     }
     case 'read':
@@ -249,7 +273,6 @@ window.addEventListener('storage',event=>{
   if (account || event.key!=='selah.v1' || event.newValue==null || !state) return
   if (modal.open) {
     tell('This library was updated in another tab.')
-    document.body.append($('#message'))
     return
   }
   try {
