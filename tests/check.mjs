@@ -6,6 +6,11 @@ import {setHidden} from './visibility.mjs'
 const url = process.argv.includes('--portable') ? new URL('../dist/Selah.html', import.meta.url).href : process.env.SELAH_URL || 'http://127.0.0.1:5173/'
 const output = process.env.SHOTS || '/private/tmp/selah-check'
 await mkdir(output,{recursive:true})
+const noteConflict='This note was also changed in another tab. Both versions were kept.'
+const libraryUpdated='This library was updated in another tab.'
+const otherVersion='— Version saved in another tab —'
+const joinNotes=(local,remote)=>local+'\n'+otherVersion+'\n'+remote
+
 async function writeNote(page,key,text) {
   await page.evaluate(key=>{location.hash='read/'+key},key)
   await page.waitForSelector('[data-action="verse '+key+'"]')
@@ -13,6 +18,29 @@ async function writeNote(page,key,text) {
   await page.click('dialog [data-action^="note "]')
   await page.fill('textarea',text)
   await page.click('#note .primary')
+}
+
+async function openNote(page,key,text) {
+  await page.evaluate(key=>{location.hash='read/'+key},key)
+  await page.waitForSelector('[data-action="verse '+key+'"]')
+  await page.click('#v'+key.split('.')[2])
+  await page.click('dialog [data-action^="note "]')
+  await page.fill('textarea',text)
+}
+
+async function verseAction(page,key,act) {
+  await page.evaluate(key=>{location.hash='read/'+key},key)
+  await page.waitForSelector('[data-action="verse '+key+'"]')
+  await page.click('#v'+key.split('.')[2])
+  await page.click('dialog [data-action^="'+act+' "]')
+}
+
+async function eraseNote(page,key) {
+  await page.evaluate(()=>{location.hash='notes'})
+  await page.waitForSelector('.tabs')
+  await page.click('[data-action="note '+key+'"]')
+  await page.click('[data-action="erase '+key+'"]')
+  await page.click('[data-action="eraseNow '+key+'"]')
 }
 
 async function checkTwoTabNotes(page) {
@@ -26,6 +54,12 @@ async function checkTwoTabNotes(page) {
   await other.clock.setFixedTime(new Date(2026,11,20,12))
   await other.goto(origin)
   await other.waitForFunction(()=>document.querySelector('blockquote')?.textContent.startsWith('“'))
+  const scrollTo=(p,n)=>p.evaluate(n=>new Promise(done=>{
+    const before=scrollY
+    document.addEventListener('scroll',()=>done(),{once:true})
+    document.querySelector('#v'+n).scrollIntoView()
+    if (scrollY===before) done()
+  }),n)
 
   await writeNote(other,'ROM.8.28','Note from tab B')
   await writeNote(page,'ROM.8.38','Note from tab A')
@@ -42,23 +76,149 @@ async function checkTwoTabNotes(page) {
   assert.equal(study.notes['PHP.4.6'],'Do not be anxious')
 
   await writeNote(page,'COL.3.2','Set your minds')
-  await page.evaluate(key=>{location.hash='read/'+key},'COL.3.2')
-  await page.waitForSelector('[data-action="verse COL.3.2"]')
-  await page.click('#v2')
-  await page.click('dialog [data-action^="note "]')
-  await page.fill('textarea','Tab A edit')
-  await other.evaluate(key=>{location.hash='read/'+key},'COL.3.2')
-  await other.waitForSelector('[data-action="verse COL.3.2"]')
-  await other.click('#v2')
-  await other.click('dialog [data-action^="note "]')
-  await other.fill('textarea','Tab B edit')
+  await openNote(page,'COL.3.2','Tab A edit')
+  await openNote(other,'COL.3.2','Tab B edit')
   await other.click('#note .primary')
+  assert.equal(await page.locator('#note textarea').inputValue(),'Tab A edit')
   await page.click('#note .primary')
   study=await stored()
-  assert.match(study.notes['COL.3.2'],/Tab A edit/)
-  assert.match(study.notes['COL.3.2'],/Tab B edit/)
-  const warning=await page.innerText('#message')+await other.innerText('#message')
-  assert.match(warning,/another tab|both versions|also changed/i)
+  assert.equal(study.notes['COL.3.2'],joinNotes('Tab A edit','Tab B edit'))
+  assert.equal(await page.innerText('#message'),noteConflict)
+
+  const original='Pray every morning. Call Maria tomorrow.'
+  const shortened='Pray every morning.'
+  const extended='Pray every morning. Call Maria tomorrow. Read Psalm 23.'
+  await writeNote(page,'JAS.1.5',original)
+  await openNote(page,'JAS.1.5',shortened)
+  await openNote(other,'JAS.1.5',extended)
+  await other.click('#note .primary')
+  await page.click('#note .primary')
+  assert.equal((await stored()).notes['JAS.1.5'],joinNotes(shortened,extended))
+  await writeNote(page,'JAS.1.5',original)
+  await openNote(other,'JAS.1.5',shortened)
+  await openNote(page,'JAS.1.5',extended)
+  await page.click('#note .primary')
+  await other.click('#note .primary')
+  const joined=joinNotes(shortened,extended)
+  assert.equal((await stored()).notes['JAS.1.5'],joined)
+  await writeNote(page,'JAS.4.10','Unrelated')
+  assert.equal((await stored()).notes['JAS.1.5'],joined)
+
+  await page.evaluate(()=>{location.hash='notes'})
+  await page.waitForSelector('.tabs')
+  await writeNote(other,'1PE.5.7','Live from B')
+  await page.getByText('Live from B').waitFor()
+  await eraseNote(other,'1PE.5.7')
+  await page.waitForFunction(()=>!JSON.parse(localStorage.getItem('selah.v1')).notes['1PE.5.7'])
+  assert.equal(await page.getByText('Live from B').count(),0)
+
+  await writeNote(page,'JUD.1.3','Keep me')
+  await writeNote(other,'2PE.1.5','Delete from B')
+  await eraseNote(other,'2PE.1.5')
+  study=await stored()
+  assert.equal(study.notes['JUD.1.3'],'Keep me')
+  assert.equal(study.notes['2PE.1.5'],undefined)
+  await writeNote(page,'2JN.1.3','Delete from A')
+  await eraseNote(page,'2JN.1.3')
+  await writeNote(other,'3JN.1.4','Still here')
+  study=await stored()
+  assert.equal(study.notes['2JN.1.3'],undefined)
+  assert.equal(study.notes['3JN.1.4'],'Still here')
+
+  await writeNote(page,'REV.22.21','Original')
+  await openNote(page,'REV.22.21','Edited in A')
+  await eraseNote(other,'REV.22.21')
+  await page.click('#note .primary')
+  study=await stored()
+  assert.equal(study.notes['REV.22.21'],'Edited in A')
+  assert.equal(await page.innerText('#message'),noteConflict)
+
+  await verseAction(other,'ROM.8.1','bookmark')
+  await verseAction(page,'ROM.8.2','bookmark')
+  await verseAction(other,'ROM.8.3','highlight')
+  await verseAction(page,'ROM.8.4','highlight')
+  await page.evaluate(()=>{location.hash='read/JHN.1'})
+  await page.waitForSelector('[data-action="read JHN.1"]')
+  await page.click('[data-action="read JHN.1"]')
+  await page.getByText('Mark unread').waitFor()
+  await other.evaluate(()=>{location.hash='read/JHN.2'})
+  await other.waitForSelector('[data-action="read JHN.2"]')
+  await other.click('[data-action="read JHN.2"]')
+  await other.getByText('Mark unread').waitFor()
+  study=await stored()
+  assert.equal(study.saved['ROM.8.1'],true)
+  assert.equal(study.saved['ROM.8.2'],true)
+  assert.equal(study.highlights['ROM.8.3'],true)
+  assert.equal(study.highlights['ROM.8.4'],true)
+  assert.equal(study.read['JHN.1'],true)
+  assert.equal(study.read['JHN.2'],true)
+
+  await openNote(page,'TIT.1.2','Draft in A')
+  await writeNote(other,'TIT.1.4','From B while A edits')
+  assert.equal(await page.locator('#note textarea').inputValue(),'Draft in A')
+  await page.waitForFunction(msg=>document.querySelector('dialog #message')?.textContent===msg,libraryUpdated)
+  await page.click('#note .primary')
+
+  await page.evaluate(()=>{location.hash='read/JHN.3'})
+  await page.waitForSelector('[data-action="verse JHN.3.36"]')
+  await other.evaluate(()=>{location.hash='read/PSA.1'})
+  await other.waitForSelector('[data-action="verse PSA.1.1"]')
+  await page.waitForFunction(()=>{
+    const s=JSON.parse(localStorage.getItem('selah.v1'))
+    return s.last && s.last.startsWith('PSA.1')
+  })
+  await scrollTo(page,20)
+  await page.waitForFunction(()=>{
+    const s=JSON.parse(localStorage.getItem('selah.v1'))
+    return s.last && s.last.startsWith('JHN.3') && s.verse===20
+  })
+
+  await page.evaluate(()=>{location.hash='read/PSA.1/0/0'})
+  await page.waitForSelector('[data-action="finish"]')
+  await other.click('nav a[href="#plans"]')
+  await other.locator('main .row a').filter({hasText:'Psalms'}).click()
+  await other.click('[data-action="edit 0"]')
+  await other.waitForSelector('#editor')
+  await other.click('[data-action="down 0"]')
+  await other.click('#editor .primary')
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('selah.v1')).plans.find(p=>p.id==='0')?.days[0]?.key==='PSA.8')
+  await page.click('[data-action="finish"]')
+  assert.ok(!(await stored()).plans.find(p=>p.id==='0').days.some(d=>d.done))
+  await writeNote(page,'HAB.2.2','Unrelated after reorder')
+  assert.deepEqual((await stored()).plans.find(p=>p.id==='0').days,[
+    {key:'PSA.8'},
+    {key:'PSA.1',title:'The Two Paths',cover:3},
+    {key:'PSA.19'},
+    {key:'PSA.23'},
+    {key:'PSA.27'},
+    {key:'PSA.46'},
+    {key:'PSA.91'}
+  ])
+
+  await page.click('nav a[href="#plans"]')
+  await page.locator('main .row a').filter({hasText:'Genesis'}).click()
+  await page.click('[data-action="edit 3"]')
+  await page.waitForSelector('#editor')
+  await page.fill('#name','Beginnings')
+  await other.evaluate(()=>{location.hash='read/GEN.1/3/0'})
+  await other.waitForSelector('[data-action="finish"]')
+  await other.click('[data-action="finish"]')
+  await other.getByText('1 of 12 readings complete').waitFor()
+  await page.waitForFunction(()=>!document.querySelector('#message')?.textContent)
+  await page.click('#editor .primary')
+  study=await stored()
+  const genesis=study.plans.find(p=>p.id==='3')
+  assert.equal(genesis.name,'Beginnings')
+  assert.equal(genesis.days[0].done,true)
+  assert.equal(genesis.days[0].key,'GEN.1')
+  assert.equal(await page.innerText('#message'),'')
+  await page.evaluate(()=>{location.hash='read/GEN.1/3/0'})
+  await page.waitForSelector('[data-action="finish"]')
+  await page.click('[data-action="finish"]')
+  await page.click('[data-action="edit 3"]')
+  await page.waitForSelector('#editor')
+  await page.fill('#name','Genesis')
+  await page.click('#editor .primary')
   await other.close()
 }
 
